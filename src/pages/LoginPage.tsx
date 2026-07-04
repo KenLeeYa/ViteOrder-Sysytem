@@ -23,9 +23,14 @@ export function LoginPage() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError("");
-    const ok = await login(email, password);
-    if (!ok) {
-      setError("登入失敗，請確認帳號與密碼。");
+    try {
+      const ok = await login(email, password);
+      if (!ok) {
+        setError("登入失敗，請確認帳號與密碼。");
+        return;
+      }
+    } catch {
+      setError("登入失敗，請重新整理後再試一次。");
       return;
     }
     navigate(email.startsWith("kitchen") ? "/kitchen" : "/pos");
