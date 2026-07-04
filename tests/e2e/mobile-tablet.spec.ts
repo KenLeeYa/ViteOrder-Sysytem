@@ -1,0 +1,58 @@
+import { expect, test } from "@playwright/test";
+
+async function loginAsOwner(page: import("@playwright/test").Page) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "登入" }).click();
+  await expect(page).toHaveURL(/\/pos$/);
+  await expect(page.locator(".product-card").first()).toBeVisible();
+}
+
+test.describe("mobile and tablet core flows", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/login");
+    await page.evaluate(() => localStorage.clear());
+  });
+
+  test("staff POS order, checkout, kitchen completion, reports, and admin notes work", async ({ page }) => {
+    await loginAsOwner(page);
+
+    await page.locator(".product-card").first().click();
+    await expect(page.locator(".cart-line")).toHaveCount(1);
+    await page.locator(".cart-panel .primary-button").click();
+    await expect(page).toHaveURL(/\/orders\/order-/);
+
+    await expect(page.locator(".checkout-box")).toBeVisible();
+    await page.getByRole("button", { name: "9折" }).click();
+    await page.locator(".checkout-box .primary-button").click();
+    await expect(page).toHaveURL(/\/orders$/);
+    await expect(page.locator(".order-card").first()).toContainText("已結帳");
+
+    await page.goto("/kitchen");
+    await expect(page.locator(".kitchen-ticket").first()).toBeVisible();
+    await page.getByRole("button", { name: "開始製作" }).first().click();
+    await expect(page.locator(".kitchen-column").nth(1).locator(".kitchen-ticket").first()).toBeVisible();
+    await page.getByRole("button", { name: "標記可取餐" }).first().click();
+    await expect(page.locator(".kitchen-column").nth(2).locator(".kitchen-ticket").first()).toBeVisible();
+    await page.getByRole("button", { name: "完成" }).first().click();
+    await expect(page.locator(".kitchen-column").nth(2).locator(".kitchen-ticket")).toHaveCount(0);
+
+    await page.goto("/dashboard");
+    await expect(page.locator(".metric-card")).toHaveCount(6);
+    await expect(page.locator(".metric-card").nth(2)).toContainText(/\$\d+/);
+
+    await page.goto("/reports/daily");
+    await expect(page.locator(".data-table").first()).toBeVisible();
+
+    await page.goto("/admin/product-notes");
+    await expect(page.getByRole("heading", { name: "單一註記", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "註記群組", exact: true })).toBeVisible();
+  });
+
+  test("public QR menu submits an unpaid kitchen order", async ({ page }) => {
+    await page.goto("/menu");
+    await page.locator(".menu-item .icon-button").first().click();
+    await expect(page.locator(".public-cart .cart-line")).toHaveCount(1);
+    await page.locator(".public-cart .primary-button").click();
+    await expect(page.locator(".success-banner")).toContainText("訂單已送出");
+  });
+});

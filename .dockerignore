@@ -1,0 +1,11 @@
+node_modules
+dist
+test-results
+playwright-report
+.git
+.github
+vietorder_web_pos_codex_package
+*.log
+*.tsbuildinfo
+.env
+.env.local
