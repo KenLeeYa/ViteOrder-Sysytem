@@ -16,6 +16,7 @@ export function PosPage() {
   const [orderType, setOrderType] = useState<OrderType>("TAKEOUT");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orderNote, setOrderNote] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const navigate = useNavigate();
   const products = data.products.filter((product) => product.isActive && product.categoryId === categoryId).sort((a, b) => a.sortOrder - b.sortOrder);
   const cartTotal = useMemo(
@@ -27,6 +28,7 @@ export function PosPage() {
   );
 
   function addProduct(productId: string) {
+    setSubmitError("");
     setCart((current) => {
       const existing = current.find((line) => line.productId === productId);
       if (existing) return current.map((line) => (line.productId === productId ? { ...line, quantity: line.quantity + 1 } : line));
@@ -55,15 +57,20 @@ export function PosPage() {
 
   function submit() {
     if (cart.length === 0) return;
-    const order = createOrder({
-      orderType,
-      source: "STAFF",
-      note: orderNote,
-      items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity, note: line.note })),
-    });
-    setCart([]);
-    setOrderNote("");
-    navigate(`/orders/${order.id}`);
+    setSubmitError("");
+    try {
+      const order = createOrder({
+        orderType,
+        source: "STAFF",
+        note: orderNote,
+        items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity, note: line.note })),
+      });
+      setCart([]);
+      setOrderNote("");
+      navigate(`/orders/${order.id}`);
+    } catch {
+      setSubmitError("送出訂單失敗，請重新整理後再試一次。");
+    }
   }
 
   return (
@@ -149,6 +156,7 @@ export function PosPage() {
           <span>合計</span>
           <strong>{formatMoney(cartTotal)}</strong>
         </div>
+        {submitError && <p className="form-error">{submitError}</p>}
         <button className="primary-button wide" disabled={cart.length === 0} onClick={submit}>
           <Send size={18} />
           送出訂單

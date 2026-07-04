@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { hashPassword } from "./auth";
+import { createId } from "./id";
 import { clampDiscount, itemSubtotal } from "./money";
 import { createSeedData } from "./seed";
 import type { AppData, Category, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, Product, ProductNoteGroup, ProductNoteOption, User } from "./types";
@@ -80,7 +81,7 @@ interface StoreContextValue {
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
-const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+const id = createId;
 
 function readInitialData() {
   const raw = localStorage.getItem(STORAGE_KEY);

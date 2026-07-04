@@ -17,6 +17,7 @@ export function PublicMenuPage() {
   const [customerName, setCustomerName] = useState("");
   const [note, setNote] = useState("");
   const [submittedNo, setSubmittedNo] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const products = data.products.filter((product) => product.isActive && product.categoryId === categoryId).sort((a, b) => a.sortOrder - b.sortOrder);
   const total = useMemo(
     () => cart.reduce((sum, line) => {
@@ -28,6 +29,7 @@ export function PublicMenuPage() {
 
   function add(productId: string) {
     setSubmittedNo("");
+    setSubmitError("");
     setCart((current) => {
       const existing = current.find((line) => line.productId === productId);
       if (existing) return current.map((line) => (line.productId === productId ? { ...line, quantity: line.quantity + 1 } : line));
@@ -37,17 +39,22 @@ export function PublicMenuPage() {
 
   function submit() {
     if (cart.length === 0) return;
-    const order = createOrder({
-      orderType,
-      source: "QR_MENU",
-      tableNo,
-      customerName,
-      note,
-      items: cart,
-    });
-    setSubmittedNo(order.orderNo);
-    setCart([]);
-    setNote("");
+    setSubmitError("");
+    try {
+      const order = createOrder({
+        orderType,
+        source: "QR_MENU",
+        tableNo,
+        customerName,
+        note,
+        items: cart,
+      });
+      setSubmittedNo(order.orderNo);
+      setCart([]);
+      setNote("");
+    } catch {
+      setSubmitError("送出訂單失敗，請重新整理後再試一次。");
+    }
   }
 
   function toggleLineNote(productId: string, label: string) {
@@ -148,6 +155,7 @@ export function PublicMenuPage() {
           })}
           <textarea placeholder="備註" value={note} onChange={(event) => setNote(event.target.value)} />
           <div className="cart-total"><span>合計</span><strong>{formatMoney(total)}</strong></div>
+          {submitError && <p className="form-error">{submitError}</p>}
           <button className="primary-button wide" disabled={cart.length === 0} onClick={submit}>
             <Send size={18} />
             送出訂單
