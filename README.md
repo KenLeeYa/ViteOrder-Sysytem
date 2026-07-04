@@ -15,6 +15,20 @@ npm run dev
 http://127.0.0.1:5173
 ```
 
+## 手機/平板 LAN 測試
+
+```bash
+npm run dev:lan
+```
+
+同一個 Wi-Fi 內，用手機或平板開啟：
+
+```text
+http://你的電腦區網IP:5175
+```
+
+目前 MVP 使用瀏覽器 `localStorage`，適合單機或展示測試。正式多裝置營運需要後端 API 與共用資料庫，詳見 [docs/MOBILE_TABLET_ARCHITECTURE.md](docs/MOBILE_TABLET_ARCHITECTURE.md)。
+
 ## 測試帳號
 
 所有示範帳號密碼皆為：

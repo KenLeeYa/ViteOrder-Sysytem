@@ -14,3 +14,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </StoreProvider>
   </React.StrictMode>,
 );
+
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // PWA support is optional; the app still works without service worker registration.
+    });
+  });
+}

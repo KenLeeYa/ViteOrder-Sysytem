@@ -59,7 +59,7 @@ export function Layout() {
         <Outlet />
       </main>
       <nav className="bottom-nav">
-        {visibleNav.slice(0, 5).map((item) => (
+        {visibleNav.map((item) => (
           <NavLink key={item.to} to={item.to} className={({ isActive }) => `bottom-item ${isActive ? "active" : ""}`}>
             <item.icon size={19} />
             <span>{item.label}</span>
