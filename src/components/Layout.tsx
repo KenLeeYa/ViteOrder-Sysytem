@@ -1,0 +1,71 @@
+import { BarChart3, ChefHat, ClipboardList, LayoutDashboard, LogOut, MenuSquare, MessageSquareText, Package, Settings, ShoppingCart, Tags } from "lucide-react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { roleLabel } from "../lib/labels";
+import { useStore } from "../lib/store";
+import type { Role } from "../lib/types";
+
+const navItems: Array<{ to: string; label: string; icon: typeof ShoppingCart; roles: Role[] }> = [
+  { to: "/pos", label: "點餐", icon: ShoppingCart, roles: ["OWNER", "MANAGER", "STAFF"] },
+  { to: "/orders", label: "訂單", icon: ClipboardList, roles: ["OWNER", "MANAGER", "STAFF"] },
+  { to: "/kitchen", label: "廚房", icon: ChefHat, roles: ["OWNER", "MANAGER", "STAFF", "KITCHEN"] },
+  { to: "/dashboard", label: "儀表板", icon: LayoutDashboard, roles: ["OWNER", "MANAGER"] },
+  { to: "/reports/daily", label: "日報", icon: BarChart3, roles: ["OWNER", "MANAGER"] },
+  { to: "/admin/products", label: "商品", icon: Package, roles: ["OWNER", "MANAGER"] },
+  { to: "/admin/product-notes", label: "註記管理", icon: MessageSquareText, roles: ["OWNER", "MANAGER"] },
+  { to: "/admin/categories", label: "分類", icon: Tags, roles: ["OWNER", "MANAGER"] },
+  { to: "/admin/settings", label: "設定", icon: Settings, roles: ["OWNER", "MANAGER"] },
+] as const;
+
+export function Layout() {
+  const { currentUser, data, logout } = useStore();
+  const location = useLocation();
+  const isPublicMenu = location.pathname.startsWith("/menu");
+
+  if (isPublicMenu) return <Outlet />;
+
+  const visibleNav = navItems.filter((item) => currentUser && item.roles.includes(currentUser.role));
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <MenuSquare size={24} />
+          <div>
+            <strong>{data.store.name}</strong>
+            <span>Web POS</span>
+          </div>
+        </div>
+        <nav className="side-nav">
+          {visibleNav.map((item) => (
+            <NavLink key={item.to} to={item.to} className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
+              <item.icon size={18} />
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        {currentUser && (
+          <div className="user-chip">
+            <div>
+              <strong>{currentUser.name}</strong>
+              <span>{roleLabel[currentUser.role]}</span>
+            </div>
+            <button className="icon-button" title="登出" onClick={logout}>
+              <LogOut size={18} />
+            </button>
+          </div>
+        )}
+      </aside>
+      <main className="content">
+        <Outlet />
+      </main>
+      <nav className="bottom-nav">
+        {visibleNav.slice(0, 5).map((item) => (
+          <NavLink key={item.to} to={item.to} className={({ isActive }) => `bottom-item ${isActive ? "active" : ""}`}>
+            <item.icon size={19} />
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  );
+}

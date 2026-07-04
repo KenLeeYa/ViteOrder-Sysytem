@@ -1,0 +1,281 @@
+import { Plus, Save, ToggleLeft, ToggleRight } from "lucide-react";
+import { FormEvent, useState } from "react";
+import { PageHeader } from "../components/PageHeader";
+import { paymentLabel, paymentMethods } from "../lib/labels";
+import { formatMoney } from "../lib/money";
+import { useStore } from "../lib/store";
+import type { Category, Product } from "../lib/types";
+
+export function ProductsAdminPage() {
+  const { data, upsertProduct, toggleProduct } = useStore();
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [categoryId, setCategoryId] = useState(data.categories[0]?.id || "");
+  const categories = data.categories.slice().sort((a, b) => a.sortOrder - b.sortOrder);
+  const products = data.products.slice().sort((a, b) => a.sortOrder - b.sortOrder);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    upsertProduct({
+      id: editing?.id,
+      categoryId: String(form.get("categoryId")),
+      nameZh: String(form.get("nameZh")),
+      nameVi: String(form.get("nameVi") || ""),
+      nameEn: String(form.get("nameEn") || ""),
+      mnemonicCode: String(form.get("mnemonicCode") || ""),
+      description: String(form.get("description") || ""),
+      price: Number(form.get("price")),
+      imageUrl: String(form.get("imageUrl") || ""),
+      sortOrder: Number(form.get("sortOrder") || 0),
+      isActive: form.get("isActive") === "on",
+    });
+    setEditing(null);
+    event.currentTarget.reset();
+  }
+
+  return (
+    <section>
+      <PageHeader title="商品管理" eyebrow="Products">
+        <button className="secondary-button" onClick={() => setEditing(null)}>
+          <Plus size={17} />
+          新增
+        </button>
+      </PageHeader>
+      <div className="admin-grid">
+        <form className="panel form-grid" key={editing?.id || "new-product"} onSubmit={submit}>
+          <h2>{editing ? "編輯商品" : "新增商品"}</h2>
+          <label>分類<select name="categoryId" defaultValue={editing?.categoryId || categoryId} onChange={(event) => setCategoryId(event.target.value)}>{categories.map((category) => <option key={category.id} value={category.id}>{category.nameZh}</option>)}</select></label>
+          <label>中文名稱<input name="nameZh" required defaultValue={editing?.nameZh || ""} /></label>
+          <label>越文名稱<input name="nameVi" defaultValue={editing?.nameVi || ""} /></label>
+          <label>英文名稱<input name="nameEn" defaultValue={editing?.nameEn || ""} /></label>
+          <label>助記碼<input name="mnemonicCode" placeholder="例如 NBH" defaultValue={editing?.mnemonicCode || ""} /></label>
+          <label>價格<input name="price" required type="number" min={0} defaultValue={editing?.price || 0} /></label>
+          <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editing?.sortOrder || 0} /></label>
+          <label>圖片 URL<input name="imageUrl" defaultValue={editing?.imageUrl || ""} /></label>
+          <label>描述<textarea name="description" defaultValue={editing?.description || ""} /></label>
+          <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={editing?.isActive ?? true} /> 啟用</label>
+          <button className="primary-button" type="submit"><Save size={17} />儲存商品</button>
+        </form>
+        <div className="panel">
+          <h2>商品列表</h2>
+          <div className="admin-list">
+            {products.map((product) => (
+              <div className="admin-list-row" key={product.id}>
+                <button className="row-main" onClick={() => setEditing(product)}>
+                  <span>{product.nameZh}<em>{categories.find((category) => category.id === product.categoryId)?.nameZh}</em></span>
+                  <strong>{formatMoney(product.price)}</strong>
+                </button>
+                <button className="icon-button" title="啟用切換" onClick={() => toggleProduct(product.id)}>
+                  {product.isActive ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ProductNotesAdminPage() {
+  const { data, upsertProductNoteGroup, upsertProductNoteOption, toggleProductNoteGroup, toggleProductNoteOption } = useStore();
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const products = data.products.slice().sort((a, b) => a.sortOrder - b.sortOrder);
+  const notes = (data.productNoteOptions || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
+  const groups = (data.productNoteGroups || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
+  const editingNote = notes.find((note) => note.id === editingNoteId) || null;
+  const editingGroup = groups.find((group) => group.id === editingGroupId) || null;
+
+  function submitNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    upsertProductNoteOption({
+      id: editingNote?.id,
+      label: String(form.get("label") || ""),
+      sortOrder: Number(form.get("sortOrder") || 0),
+      isActive: form.get("isActive") === "on",
+    });
+    setEditingNoteId(null);
+    event.currentTarget.reset();
+  }
+
+  function submitGroup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    upsertProductNoteGroup({
+      id: editingGroup?.id,
+      name: String(form.get("name") || ""),
+      productIds: form.getAll("productIds").map(String),
+      noteOptionIds: form.getAll("noteOptionIds").map(String),
+      sortOrder: Number(form.get("sortOrder") || 0),
+      isActive: form.get("isActive") === "on",
+    });
+    setEditingGroupId(null);
+    event.currentTarget.reset();
+  }
+
+  return (
+    <section>
+      <PageHeader title="註記管理" eyebrow="Product Notes">
+        <button className="secondary-button" onClick={() => { setEditingNoteId(null); setEditingGroupId(null); }}>
+          <Plus size={17} />
+          新增
+        </button>
+      </PageHeader>
+      <div className="admin-grid">
+        <form className="panel form-grid" key={editingNote?.id || "new-product-note"} onSubmit={submitNote}>
+          <h2>{editingNote ? "編輯單一註記" : "新增單一註記"}</h2>
+          <label>註記內容<input name="label" required placeholder="例如 加辣、不要生菜" defaultValue={editingNote?.label || ""} /></label>
+          <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editingNote?.sortOrder || 0} /></label>
+          <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={editingNote?.isActive ?? true} /> 啟用</label>
+          <button className="primary-button" type="submit"><Save size={17} />儲存註記</button>
+        </form>
+        <div className="panel">
+          <h2>單一註記</h2>
+          <div className="admin-list">
+            {notes.map((note) => {
+              return (
+                <div className="admin-list-row" key={note.id}>
+                  <button className="row-main" onClick={() => setEditingNoteId(note.id)}>
+                    <span>{note.label}<em>{note.isActive ? "啟用" : "停用"}</em></span>
+                    <strong>#{note.sortOrder}</strong>
+                  </button>
+                  <button className="icon-button" title="啟用切換" onClick={() => toggleProductNoteOption(note.id)}>
+                    {note.isActive ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {notes.length === 0 && <p className="empty-state">尚未建立商品註記</p>}
+        </div>
+      </div>
+      <div className="admin-grid">
+        <form className="panel form-grid" key={editingGroup?.id || "new-product-note-group"} onSubmit={submitGroup}>
+          <h2>{editingGroup ? "編輯註記群組" : "新增註記群組"}</h2>
+          <label>群組名稱<input name="name" required placeholder="例如 河粉客製" defaultValue={editingGroup?.name || ""} /></label>
+          <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editingGroup?.sortOrder || 0} /></label>
+          <fieldset className="check-grid">
+            <legend>套用商品</legend>
+            {products.map((product) => (
+              <label className="checkbox-line" key={product.id}>
+                <input name="productIds" type="checkbox" value={product.id} defaultChecked={editingGroup?.productIds.includes(product.id) || false} />
+                {product.nameZh}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="check-grid">
+            <legend>包含註記</legend>
+            {notes.map((note) => (
+              <label className="checkbox-line" key={note.id}>
+                <input name="noteOptionIds" type="checkbox" value={note.id} defaultChecked={editingGroup?.noteOptionIds.includes(note.id) || false} />
+                {note.label}
+              </label>
+            ))}
+          </fieldset>
+          <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={editingGroup?.isActive ?? true} /> 啟用</label>
+          <button className="primary-button" type="submit"><Save size={17} />儲存群組</button>
+        </form>
+        <div className="panel">
+          <h2>註記群組</h2>
+          <div className="admin-list">
+            {groups.map((group) => (
+              <div className="admin-list-row" key={group.id}>
+                <button className="row-main" onClick={() => setEditingGroupId(group.id)}>
+                  <span>
+                    {group.name}
+                    <em>
+                      商品 {group.productIds.length} 個 · 註記 {group.noteOptionIds.length} 個
+                    </em>
+                  </span>
+                  <strong>#{group.sortOrder}</strong>
+                </button>
+                <button className="icon-button" title="啟用切換" onClick={() => toggleProductNoteGroup(group.id)}>
+                  {group.isActive ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
+                </button>
+              </div>
+            ))}
+          </div>
+          {groups.length === 0 && <p className="empty-state">尚未建立註記群組</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function CategoriesAdminPage() {
+  const { data, upsertCategory, toggleCategory } = useStore();
+  const [editing, setEditing] = useState<Category | null>(null);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    upsertCategory({
+      id: editing?.id,
+      nameZh: String(form.get("nameZh")),
+      nameVi: String(form.get("nameVi") || ""),
+      nameEn: String(form.get("nameEn") || ""),
+      sortOrder: Number(form.get("sortOrder") || 0),
+      isActive: form.get("isActive") === "on",
+    });
+    setEditing(null);
+    event.currentTarget.reset();
+  }
+
+  return (
+    <section>
+      <PageHeader title="分類管理" eyebrow="Categories" />
+      <div className="admin-grid">
+        <form className="panel form-grid" key={editing?.id || "new-category"} onSubmit={submit}>
+          <h2>{editing ? "編輯分類" : "新增分類"}</h2>
+          <label>中文名稱<input name="nameZh" required defaultValue={editing?.nameZh || ""} /></label>
+          <label>越文名稱<input name="nameVi" defaultValue={editing?.nameVi || ""} /></label>
+          <label>英文名稱<input name="nameEn" defaultValue={editing?.nameEn || ""} /></label>
+          <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editing?.sortOrder || 0} /></label>
+          <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={editing?.isActive ?? true} /> 啟用</label>
+          <button className="primary-button" type="submit"><Save size={17} />儲存分類</button>
+        </form>
+        <div className="panel">
+          <h2>分類列表</h2>
+          <div className="admin-list">
+            {data.categories.slice().sort((a, b) => a.sortOrder - b.sortOrder).map((category) => (
+              <div className="admin-list-row" key={category.id}>
+                <button className="row-main" onClick={() => setEditing(category)}>
+                  <span>{category.nameZh}<em>{category.nameVi || category.nameEn}</em></span>
+                  <strong>#{category.sortOrder}</strong>
+                </button>
+                <button className="icon-button" title="啟用切換" onClick={() => toggleCategory(category.id)}>
+                  {category.isActive ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function SettingsPage() {
+  const { data, resetDemoData } = useStore();
+  return (
+    <section>
+      <PageHeader title="店鋪設定" eyebrow="Settings" />
+      <div className="two-column">
+        <div className="panel">
+          <h2>{data.store.name}</h2>
+          <p className="muted">時區：{data.store.timezone}</p>
+          <p className="muted">幣別：{data.store.currency}</p>
+          <button className="danger-button" onClick={resetDemoData}>重置所有示範資料</button>
+        </div>
+        <div className="panel">
+          <h2>付款方式</h2>
+          <div className="chip-row">
+            {paymentMethods.map((method) => <span className="chip" key={method}>{paymentLabel[method]}</span>)}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

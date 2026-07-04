@@ -1,0 +1,146 @@
+export type Role = "OWNER" | "MANAGER" | "STAFF" | "KITCHEN";
+export type OrderStatus =
+  | "DRAFT"
+  | "PENDING"
+  | "PREPARING"
+  | "READY"
+  | "PAID"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "VOIDED";
+export type OrderType = "DINE_IN" | "TAKEOUT" | "DELIVERY";
+export type OrderSource = "STAFF" | "QR_MENU";
+export type PaymentMethod = "CASH" | "LINE_PAY" | "JKO_PAY" | "FOODPANDA" | "UBEREATS";
+
+export interface Store {
+  id: string;
+  name: string;
+  timezone: string;
+  currency: "TWD";
+}
+
+export interface User {
+  id: string;
+  storeId: string;
+  name: string;
+  email: string;
+  passwordHash: string;
+  role: Role;
+  isActive: boolean;
+}
+
+export interface Category {
+  id: string;
+  storeId: string;
+  nameZh: string;
+  nameVi?: string;
+  nameEn?: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface Product {
+  id: string;
+  storeId: string;
+  categoryId: string;
+  nameZh: string;
+  nameVi?: string;
+  nameEn?: string;
+  mnemonicCode?: string;
+  description?: string;
+  price: number;
+  imageUrl?: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface ProductNoteOption {
+  id: string;
+  storeId: string;
+  label: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface ProductNoteGroup {
+  id: string;
+  storeId: string;
+  name: string;
+  productIds: string[];
+  noteOptionIds: string[];
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface OrderItem {
+  id: string;
+  productId: string;
+  productNameZhSnapshot: string;
+  productNameViSnapshot?: string;
+  productNameEnSnapshot?: string;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+  note?: string;
+}
+
+export interface Payment {
+  id: string;
+  orderId: string;
+  method: PaymentMethod;
+  amount: number;
+  receivedAmount?: number;
+  changeAmount?: number;
+  referenceNo?: string;
+  note?: string;
+  createdByUserId?: string;
+  createdAt: string;
+}
+
+export interface Order {
+  id: string;
+  storeId: string;
+  orderNo: string;
+  orderType: OrderType;
+  source: OrderSource;
+  status: OrderStatus;
+  tableNo?: string;
+  customerName?: string;
+  customerPhone?: string;
+  note?: string;
+  totalAmount: number;
+  discountAmount: number;
+  finalAmount: number;
+  createdByUserId?: string;
+  paidByUserId?: string;
+  paidAt?: string;
+  cancelledAt?: string;
+  voidedAt?: string;
+  items: OrderItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  storeId: string;
+  userId?: string;
+  action: string;
+  entityType: string;
+  entityId?: string;
+  beforeJson?: string;
+  afterJson?: string;
+  createdAt: string;
+}
+
+export interface AppData {
+  store: Store;
+  users: User[];
+  categories: Category[];
+  products: Product[];
+  productNoteOptions: ProductNoteOption[];
+  productNoteGroups: ProductNoteGroup[];
+  orders: Order[];
+  payments: Payment[];
+  auditLogs: AuditLog[];
+}
