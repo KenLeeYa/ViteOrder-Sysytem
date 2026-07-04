@@ -196,44 +196,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
     },
     createOrder(input) {
-      let created!: Order;
-      mutate((draft) => {
-        const items: OrderItem[] = input.items.map((draftItem) => {
-          const product = draft.products.find((candidate) => candidate.id === draftItem.productId);
-          if (!product || !product.isActive) throw new Error("商品不存在或已停用");
-          const quantity = Math.max(1, Math.trunc(draftItem.quantity));
-          return {
-            id: id("item"),
-            productId: product.id,
-            productNameZhSnapshot: product.nameZh,
-            productNameViSnapshot: product.nameVi,
-            productNameEnSnapshot: product.nameEn,
-            unitPrice: product.price,
-            quantity,
-            subtotal: itemSubtotal(product.price, quantity),
-            note: draftItem.note?.trim() || undefined,
-          };
-        });
-        const totalAmount = items.reduce((sum, item) => sum + item.subtotal, 0);
-        const now = new Date().toISOString();
-        created = {
-          id: id("order"),
-          storeId: draft.store.id,
-          orderNo: nextOrderNo(draft.orders),
-          orderType: input.orderType,
-          source: input.source,
-          status: "PENDING",
-          tableNo: input.tableNo?.trim() || undefined,
-          customerName: input.customerName?.trim() || undefined,
-          note: input.note?.trim() || undefined,
-          totalAmount,
-          discountAmount: 0,
-          finalAmount: totalAmount,
-          createdByUserId: currentUser?.id,
-          items,
-          createdAt: now,
-          updatedAt: now,
+      const items: OrderItem[] = input.items.map((draftItem) => {
+        const product = data.products.find((candidate) => candidate.id === draftItem.productId);
+        if (!product || !product.isActive) throw new Error("商品不存在或已停用");
+        const quantity = Math.max(1, Math.trunc(draftItem.quantity));
+        return {
+          id: id("item"),
+          productId: product.id,
+          productNameZhSnapshot: product.nameZh,
+          productNameViSnapshot: product.nameVi,
+          productNameEnSnapshot: product.nameEn,
+          unitPrice: product.price,
+          quantity,
+          subtotal: itemSubtotal(product.price, quantity),
+          note: draftItem.note?.trim() || undefined,
         };
+      });
+      const totalAmount = items.reduce((sum, item) => sum + item.subtotal, 0);
+      const now = new Date().toISOString();
+      const created: Order = {
+        id: id("order"),
+        storeId: data.store.id,
+        orderNo: nextOrderNo(data.orders),
+        orderType: input.orderType,
+        source: input.source,
+        status: "PENDING",
+        tableNo: input.tableNo?.trim() || undefined,
+        customerName: input.customerName?.trim() || undefined,
+        note: input.note?.trim() || undefined,
+        totalAmount,
+        discountAmount: 0,
+        finalAmount: totalAmount,
+        createdByUserId: currentUser?.id,
+        items,
+        createdAt: now,
+        updatedAt: now,
+      };
+      mutate((draft) => {
         draft.orders.unshift(created);
         audit(draft, currentUser, "CREATE_ORDER", "Order", created.id);
       });
