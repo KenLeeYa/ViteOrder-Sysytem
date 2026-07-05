@@ -180,6 +180,8 @@ export function ProductNotesAdminPage() {
       name: String(form.get("name") || ""),
       productIds: form.getAll("productIds").map(String),
       noteOptionIds: form.getAll("noteOptionIds").map(String),
+      selectionMode: String(form.get("selectionMode") || "MULTIPLE") as "SINGLE" | "MULTIPLE",
+      isRequired: form.get("isRequired") === "on",
       sortOrder: Number(form.get("sortOrder") || 0),
       isActive: form.get("isActive") === "on",
     });
@@ -269,6 +271,13 @@ export function ProductNotesAdminPage() {
         <form className="panel form-grid" key={editingGroup?.id || "new-product-note-group"} onSubmit={submitGroup}>
           <h2>{editingGroup ? "編輯註記群組" : "新增註記群組"}</h2>
           <label>群組名稱<input name="name" required placeholder="例如 河粉客製" defaultValue={editingGroup?.name || ""} /></label>
+          <label>選擇模式
+            <select name="selectionMode" defaultValue={editingGroup?.selectionMode || "MULTIPLE"}>
+              <option value="SINGLE">單選</option>
+              <option value="MULTIPLE">多選</option>
+            </select>
+          </label>
+          <label className="checkbox-line"><input name="isRequired" type="checkbox" defaultChecked={editingGroup?.isRequired || false} /> 必填</label>
           <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editingGroup?.sortOrder || 0} /></label>
           <fieldset className="check-grid">
             <legend>套用商品</legend>
@@ -300,7 +309,7 @@ export function ProductNotesAdminPage() {
                   <span>
                     {group.name}
                     <em>
-                      商品 {group.productIds.length} 個 · 註記 {group.noteOptionIds.length} 個
+                      商品 {group.productIds.length} 個 · 註記 {group.noteOptionIds.length} 個 · {group.selectionMode === "SINGLE" ? "單選" : "多選"} · {group.isRequired ? "必填" : "選填"}
                     </em>
                   </span>
                   <strong>#{group.sortOrder}</strong>

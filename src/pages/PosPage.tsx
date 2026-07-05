@@ -5,9 +5,9 @@ import { PageHeader } from "../components/PageHeader";
 import { categoryName, noteLabel, orderTypeI18n, posLanguages, posText, productName, type PosLanguage } from "../lib/i18n";
 import { formatMoney, itemSubtotal } from "../lib/money";
 import { useStore } from "../lib/store";
-import type { OrderType } from "../lib/types";
+import type { OrderType, ProductNoteGroup } from "../lib/types";
 
-type CartLine = { productId: string; quantity: number; note: string };
+type CartLine = { productId: string; quantity: number; note: string; noteOptionIds: string[] };
 
 const noteSeparator = "、";
 
@@ -36,7 +36,7 @@ export function PosPage() {
     setCart((current) => {
       const existing = current.find((line) => line.productId === productId);
       if (existing) return current.map((line) => (line.productId === productId ? { ...line, quantity: line.quantity + 1 } : line));
-      return [...current, { productId, quantity: 1, note: "" }];
+      return [...current, { productId, quantity: 1, note: "", noteOptionIds: [] }];
     });
   }
 
@@ -48,13 +48,38 @@ export function PosPage() {
     );
   }
 
-  function toggleLineNote(productId: string, label: string) {
+  function productNoteGroups(productId: string) {
+    return (data.productNoteGroups || [])
+      .filter((group) => group.isActive && group.productIds.includes(productId))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
+  function buildLineNote(line: CartLine) {
+    const labels = line.noteOptionIds
+      .map((id) => data.productNoteOptions.find((note) => note.id === id))
+      .filter(Boolean)
+      .map((note) => noteLabel(note!, language));
+    return [...labels, line.note.trim()].filter(Boolean).join(noteSeparator);
+  }
+
+  function hasMissingRequiredNotes() {
+    return cart.some((line) =>
+      productNoteGroups(line.productId).some((group) => group.isRequired && !group.noteOptionIds.some((id) => line.noteOptionIds.includes(id))),
+    );
+  }
+
+  function toggleLineNote(productId: string, noteId: string, group: ProductNoteGroup) {
     setCart((current) =>
       current.map((line) => {
         if (line.productId !== productId) return line;
-        const notes = line.note.split(noteSeparator).map((item) => item.trim()).filter(Boolean);
-        const nextNotes = notes.includes(label) ? notes.filter((item) => item !== label) : [...notes, label];
-        return { ...line, note: nextNotes.join(noteSeparator) };
+        const selected = new Set(line.noteOptionIds);
+        if (group.selectionMode === "SINGLE") {
+          group.noteOptionIds.forEach((id) => selected.delete(id));
+          if (!line.noteOptionIds.includes(noteId) || group.isRequired) selected.add(noteId);
+          return { ...line, noteOptionIds: [...selected] };
+        }
+        selected.has(noteId) ? selected.delete(noteId) : selected.add(noteId);
+        return { ...line, noteOptionIds: [...selected] };
       }),
     );
   }
@@ -67,7 +92,7 @@ export function PosPage() {
         orderType,
         source: "STAFF",
         note: orderNote,
-        items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity, note: line.note })),
+        items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity, note: buildLineNote(line) })),
       });
       setCart([]);
       setOrderNote("");
@@ -122,15 +147,7 @@ export function PosPage() {
           {cart.map((line) => {
             const product = data.products.find((candidate) => candidate.id === line.productId);
             if (!product) return null;
-            const noteIds = new Set(
-              (data.productNoteGroups || [])
-                .filter((group) => group.isActive && group.productIds.includes(product.id))
-                .flatMap((group) => group.noteOptionIds),
-            );
-            const noteOptions = (data.productNoteOptions || [])
-              .filter((note) => note.isActive && noteIds.has(note.id))
-              .sort((a, b) => a.sortOrder - b.sortOrder);
-            const selectedNotes = line.note.split(noteSeparator).map((item) => item.trim()).filter(Boolean);
+            const groups = productNoteGroups(product.id);
             return (
               <div className="cart-line" key={line.productId}>
                 <div>
@@ -143,22 +160,23 @@ export function PosPage() {
                   <button title={text.increase} onClick={() => changeQuantity(line.productId, 1)}><Plus size={15} /></button>
                   <button title={text.remove} onClick={() => setCart((current) => current.filter((candidate) => candidate.productId !== line.productId))}><Trash2 size={15} /></button>
                 </div>
-                {noteOptions.length > 0 && (
-                  <div className="quick-notes">
-                    {noteOptions.map((note) => {
-                      const label = noteLabel(note, language);
-                      return (
+                {groups.map((group) => (
+                  <div className="quick-notes" key={group.id}>
+                    <span className="note-group-title">{group.name} {group.isRequired && "*"}</span>
+                    {group.noteOptionIds
+                      .map((id) => data.productNoteOptions.find((note) => note.id === id && note.isActive))
+                      .filter(Boolean)
+                      .map((note) => (
                         <button
-                          key={note.id}
-                          className={selectedNotes.includes(label) ? "active" : ""}
-                          onClick={() => toggleLineNote(line.productId, label)}
+                          key={note!.id}
+                          className={line.noteOptionIds.includes(note!.id) ? "active" : ""}
+                          onClick={() => toggleLineNote(line.productId, note!.id, group)}
                         >
-                          {label}
+                          {noteLabel(note!, language)}
                         </button>
-                      );
-                    })}
+                      ))}
                   </div>
-                )}
+                ))}
                 <input placeholder={text.itemNote} value={line.note} onChange={(event) => setCart((current) => current.map((candidate) => (candidate.productId === line.productId ? { ...candidate, note: event.target.value } : candidate)))} />
               </div>
             );
@@ -170,7 +188,8 @@ export function PosPage() {
           <strong>{formatMoney(cartTotal)}</strong>
         </div>
         {submitError && <p className="form-error">{submitError}</p>}
-        <button className="primary-button wide" disabled={cart.length === 0} onClick={submit}>
+        {hasMissingRequiredNotes() && <p className="form-error">{text.missingRequiredNotes}</p>}
+        <button className="primary-button wide" disabled={cart.length === 0 || hasMissingRequiredNotes()} onClick={submit}>
           <Send size={18} />
           {text.submit}
         </button>

@@ -18,6 +18,7 @@ test.describe("mobile and tablet core flows", () => {
 
     await page.locator(".product-card").first().click();
     await expect(page.locator(".cart-line")).toHaveCount(1);
+    await page.locator(".cart-line .quick-notes button").first().click();
     await page.locator(".cart-panel .primary-button").click();
     await expect(page).toHaveURL(/\/orders\/order-/);
 
@@ -52,6 +53,7 @@ test.describe("mobile and tablet core flows", () => {
     await page.goto("/menu");
     await page.locator(".menu-item .icon-button").first().click();
     await expect(page.locator(".public-cart .cart-line")).toHaveCount(1);
+    await page.locator(".public-cart .quick-notes button").first().click();
     await page.locator(".public-cart .primary-button").click();
     await expect(page.locator(".success-banner")).toContainText("訂單已送出");
   });

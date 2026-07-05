@@ -502,6 +502,13 @@ textarea {
   gap: 6px;
 }
 
+.note-group-title {
+  flex-basis: 100%;
+  color: #4f574f;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
 .quick-notes button {
   border: 1px solid #d4ccbd;
   background: #fff8e8;
@@ -845,6 +852,12 @@ textarea {
   padding: 12px;
   color: #176445;
   font-weight: 900;
+}
+
+.ready-banner {
+  color: #694b09;
+  border-color: #e2bb52;
+  background: #fff7dc;
 }
 
 .empty-state {

@@ -134,6 +134,8 @@ export function noteGroupExportRows(data: AppData): CsvRow[] {
     note_labels: group.noteOptionIds
       .map((id) => data.productNoteOptions.find((note) => note.id === id)?.label || id)
       .join(";"),
+    selection_mode: group.selectionMode || "MULTIPLE",
+    is_required: group.isRequired ? "true" : "false",
     sort_order: String(group.sortOrder),
     is_active: group.isActive ? "true" : "false",
   }));

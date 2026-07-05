@@ -1,5 +1,5 @@
 import { Minus, Plus, Send, ShoppingBag } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   categoryName,
   customerLanguages,
@@ -11,9 +11,9 @@ import {
 } from "../lib/i18n";
 import { formatMoney, itemSubtotal } from "../lib/money";
 import { useStore } from "../lib/store";
-import type { OrderType } from "../lib/types";
+import type { OrderType, ProductNoteGroup } from "../lib/types";
 
-type CartLine = { productId: string; quantity: number; note: string };
+type CartLine = { productId: string; quantity: number; note: string; noteOptionIds: string[] };
 
 const noteSeparator = "、";
 
@@ -28,6 +28,8 @@ export function PublicMenuPage() {
   const [customerName, setCustomerName] = useState("");
   const [note, setNote] = useState("");
   const [submittedNo, setSubmittedNo] = useState("");
+  const [submittedOrderId, setSubmittedOrderId] = useState("");
+  const [readyNotified, setReadyNotified] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const text = publicText[language];
   const products = data.products.filter((product) => product.isActive && product.categoryId === categoryId).sort((a, b) => a.sortOrder - b.sortOrder);
@@ -38,6 +40,15 @@ export function PublicMenuPage() {
     }, 0),
     [cart, data.products],
   );
+  const submittedOrder = data.orders.find((order) => order.id === submittedOrderId);
+  const isReady = submittedOrder?.status === "READY";
+
+  useEffect(() => {
+    if (!isReady || readyNotified) return;
+    setReadyNotified(true);
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    new Notification(text.ready, { body: text.readyHint });
+  }, [isReady, readyNotified, text.ready, text.readyHint]);
 
   function add(productId: string) {
     setSubmittedNo("");
@@ -45,7 +56,7 @@ export function PublicMenuPage() {
     setCart((current) => {
       const existing = current.find((line) => line.productId === productId);
       if (existing) return current.map((line) => (line.productId === productId ? { ...line, quantity: line.quantity + 1 } : line));
-      return [...current, { productId, quantity: 1, note: "" }];
+      return [...current, { productId, quantity: 1, note: "", noteOptionIds: [] }];
     });
   }
 
@@ -59,9 +70,14 @@ export function PublicMenuPage() {
         tableNo,
         customerName,
         note,
-        items: cart,
+        items: cart.map((line) => ({ ...line, note: buildLineNote(line) })),
       });
       setSubmittedNo(order.orderNo);
+      setSubmittedOrderId(order.id);
+      setReadyNotified(false);
+      if ("Notification" in window && Notification.permission === "default") {
+        void Notification.requestPermission();
+      }
       setCart([]);
       setNote("");
     } catch {
@@ -69,13 +85,38 @@ export function PublicMenuPage() {
     }
   }
 
-  function toggleLineNote(productId: string, label: string) {
+  function productNoteGroups(productId: string) {
+    return (data.productNoteGroups || [])
+      .filter((group) => group.isActive && group.productIds.includes(productId))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
+  function buildLineNote(line: CartLine) {
+    const labels = line.noteOptionIds
+      .map((id) => data.productNoteOptions.find((note) => note.id === id))
+      .filter(Boolean)
+      .map((note) => noteLabel(note!, language));
+    return [...labels, line.note.trim()].filter(Boolean).join(noteSeparator);
+  }
+
+  function hasMissingRequiredNotes() {
+    return cart.some((line) =>
+      productNoteGroups(line.productId).some((group) => group.isRequired && !group.noteOptionIds.some((id) => line.noteOptionIds.includes(id))),
+    );
+  }
+
+  function toggleLineNote(productId: string, noteId: string, group: ProductNoteGroup) {
     setCart((current) =>
       current.map((line) => {
         if (line.productId !== productId) return line;
-        const notes = line.note.split(noteSeparator).map((item) => item.trim()).filter(Boolean);
-        const nextNotes = notes.includes(label) ? notes.filter((item) => item !== label) : [...notes, label];
-        return { ...line, note: nextNotes.join(noteSeparator) };
+        const selected = new Set(line.noteOptionIds);
+        if (group.selectionMode === "SINGLE") {
+          group.noteOptionIds.forEach((id) => selected.delete(id));
+          if (!line.noteOptionIds.includes(noteId) || group.isRequired) selected.add(noteId);
+          return { ...line, noteOptionIds: [...selected] };
+        }
+        selected.has(noteId) ? selected.delete(noteId) : selected.add(noteId);
+        return { ...line, noteOptionIds: [...selected] };
       }),
     );
   }
@@ -90,6 +131,7 @@ export function PublicMenuPage() {
         </div>
       </header>
       {submittedNo && <div className="success-banner">{text.success}: {submittedNo}. {text.successHint}</div>}
+      {isReady && <div className="success-banner ready-banner">{text.ready}: {submittedNo}. {text.readyHint}</div>}
       <section className="public-body">
         <div>
           <label className="compact-field">
@@ -138,15 +180,7 @@ export function PublicMenuPage() {
           {cart.map((line) => {
             const product = data.products.find((candidate) => candidate.id === line.productId);
             if (!product) return null;
-            const noteIds = new Set(
-              (data.productNoteGroups || [])
-                .filter((group) => group.isActive && group.productIds.includes(product.id))
-                .flatMap((group) => group.noteOptionIds),
-            );
-            const noteOptions = (data.productNoteOptions || [])
-              .filter((item) => item.isActive && noteIds.has(item.id))
-              .sort((a, b) => a.sortOrder - b.sortOrder);
-            const selectedNotes = line.note.split(noteSeparator).map((item) => item.trim()).filter(Boolean);
+            const groups = productNoteGroups(product.id);
             return (
               <div className="cart-line" key={line.productId}>
                 <div><strong>{productName(product, language)}</strong><span>{formatMoney(itemSubtotal(product.price, line.quantity))}</span></div>
@@ -155,29 +189,31 @@ export function PublicMenuPage() {
                   <b>{line.quantity}</b>
                   <button title={text.increase} onClick={() => setCart((current) => current.map((candidate) => candidate.productId === line.productId ? { ...candidate, quantity: candidate.quantity + 1 } : candidate))}><Plus size={15} /></button>
                 </div>
-                {noteOptions.length > 0 && (
-                  <div className="quick-notes">
-                    {noteOptions.map((item) => {
-                      const label = noteLabel(item, language);
-                      return (
+                {groups.map((group) => (
+                  <div className="quick-notes" key={group.id}>
+                    <span className="note-group-title">{group.name} {group.isRequired && "*"}</span>
+                    {group.noteOptionIds
+                      .map((id) => data.productNoteOptions.find((item) => item.id === id && item.isActive))
+                      .filter(Boolean)
+                      .map((item) => (
                         <button
-                          key={item.id}
-                          className={selectedNotes.includes(label) ? "active" : ""}
-                          onClick={() => toggleLineNote(line.productId, label)}
+                          key={item!.id}
+                          className={line.noteOptionIds.includes(item!.id) ? "active" : ""}
+                          onClick={() => toggleLineNote(line.productId, item!.id, group)}
                         >
-                          {label}
+                          {noteLabel(item!, language)}
                         </button>
-                      );
-                    })}
+                      ))}
                   </div>
-                )}
+                ))}
               </div>
             );
           })}
           <textarea placeholder={text.note} value={note} onChange={(event) => setNote(event.target.value)} />
           <div className="cart-total"><span>{text.total}</span><strong>{formatMoney(total)}</strong></div>
           {submitError && <p className="form-error">{submitError}</p>}
-          <button className="primary-button wide" disabled={cart.length === 0} onClick={submit}>
+          {hasMissingRequiredNotes() && <p className="form-error">{text.missingRequiredNotes}</p>}
+          <button className="primary-button wide" disabled={cart.length === 0 || hasMissingRequiredNotes()} onClick={submit}>
             <Send size={18} />
             {text.submit}
           </button>

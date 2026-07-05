@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { hashPassword } from "./auth";
 import { asBoolean, splitList, type CsvRow } from "./catalogCsv";
@@ -9,6 +9,7 @@ import type { AppData, Category, Order, OrderItem, OrderStatus, OrderType, Payme
 
 const STORAGE_KEY = "vietorder-data-v1";
 const SESSION_KEY = "vietorder-session-user-id";
+const SYNC_ENDPOINT = "/api/data";
 
 const productSchema = z.object({
   categoryId: z.string().min(1),
@@ -55,6 +56,8 @@ const productNoteGroupSchema = z.object({
   name: z.string().min(1),
   productIds: z.array(z.string()).min(1),
   noteOptionIds: z.array(z.string()).min(1),
+  selectionMode: z.enum(["SINGLE", "MULTIPLE"]),
+  isRequired: z.boolean(),
   sortOrder: z.coerce.number().int().min(0),
   isActive: z.boolean(),
 });
@@ -147,6 +150,8 @@ function migrateData(parsed: AppData) {
         name: `${parsed.products.find((product) => product.id === productId)?.nameZh || "商品"}註記`,
         productIds: [productId],
         noteOptionIds: [...new Set(noteOptionIds)],
+        selectionMode: "MULTIPLE" as const,
+        isRequired: false,
         sortOrder: index + 1,
         isActive: true,
       })),
@@ -183,9 +188,39 @@ function mergeSeedCatalog(data: AppData) {
 }
 
 function enrichCatalogTranslations(data: AppData) {
-  const seedNotes = new Map(createSeedData().productNoteOptions.map((note) => [note.id, note]));
+  const seed = createSeedData();
+  const seedCategories = new Map(seed.categories.map((category) => [category.id, category]));
+  const seedProducts = new Map(seed.products.map((product) => [product.id, product]));
+  const seedNotes = new Map(seed.productNoteOptions.map((note) => [note.id, note]));
+  const seedGroups = new Map(seed.productNoteGroups.map((group) => [group.id, group]));
   return {
     ...data,
+    categories: (data.categories || []).map((category) => {
+      const seedCategory = seedCategories.get(category.id);
+      if (!seedCategory) return category;
+      return {
+        ...category,
+        nameEn: category.nameEn || seedCategory.nameEn,
+        nameVi: category.nameVi || seedCategory.nameVi,
+        nameJa: category.nameJa || seedCategory.nameJa,
+        nameKo: category.nameKo || seedCategory.nameKo,
+        nameTh: category.nameTh || seedCategory.nameTh,
+        nameMs: category.nameMs || seedCategory.nameMs,
+      };
+    }),
+    products: (data.products || []).map((product) => {
+      const seedProduct = seedProducts.get(product.id);
+      if (!seedProduct) return product;
+      return {
+        ...product,
+        nameEn: product.nameEn || seedProduct.nameEn,
+        nameVi: product.nameVi || seedProduct.nameVi,
+        nameJa: product.nameJa || seedProduct.nameJa,
+        nameKo: product.nameKo || seedProduct.nameKo,
+        nameTh: product.nameTh || seedProduct.nameTh,
+        nameMs: product.nameMs || seedProduct.nameMs,
+      };
+    }),
     productNoteOptions: (data.productNoteOptions || []).map((note) => {
       const seedNote = seedNotes.get(note.id);
       if (!seedNote) return note;
@@ -197,6 +232,14 @@ function enrichCatalogTranslations(data: AppData) {
         labelKo: note.labelKo || seedNote.labelKo,
         labelTh: note.labelTh || seedNote.labelTh,
         labelMs: note.labelMs || seedNote.labelMs,
+      };
+    }),
+    productNoteGroups: (data.productNoteGroups || []).map((group) => {
+      const seedGroup = seedGroups.get(group.id);
+      return {
+        ...group,
+        selectionMode: group.selectionMode || seedGroup?.selectionMode || "MULTIPLE",
+        isRequired: group.isRequired ?? seedGroup?.isRequired ?? false,
       };
     }),
   };
@@ -223,11 +266,59 @@ function audit(data: AppData, user: User | null, action: string, entityType: str
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppData>(() => readInitialData());
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => localStorage.getItem(SESSION_KEY));
+  const latestDataRef = useRef(data);
+  const syncReadyRef = useRef(false);
+  const applyingRemoteRef = useRef(false);
   const currentUser = useMemo(() => data.users.find((user) => user.id === currentUserId) || null, [data.users, currentUserId]);
 
   useEffect(() => {
+    latestDataRef.current = data;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    if (!syncReadyRef.current || applyingRemoteRef.current) return;
+    void fetch(SYNC_ENDPOINT, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }).catch(() => undefined);
   }, [data]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function pullRemoteData() {
+      try {
+        const response = await fetch(SYNC_ENDPOINT, { cache: "no-store" });
+        if (response.status === 404) {
+          syncReadyRef.current = true;
+          await fetch(SYNC_ENDPOINT, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(latestDataRef.current),
+          });
+          return;
+        }
+        if (!response.ok) return;
+        const remote = enrichCatalogTranslations(await response.json() as AppData);
+        if (cancelled) return;
+        if (JSON.stringify(remote) !== JSON.stringify(latestDataRef.current)) {
+          applyingRemoteRef.current = true;
+          latestDataRef.current = remote;
+          setData(remote);
+          window.setTimeout(() => {
+            applyingRemoteRef.current = false;
+          }, 0);
+        }
+        syncReadyRef.current = true;
+      } catch {
+        syncReadyRef.current = false;
+      }
+    }
+    void pullRemoteData();
+    const interval = window.setInterval(pullRemoteData, 2000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   function mutate(mutator: (draft: AppData) => void) {
     setData((current) => {
@@ -418,6 +509,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         name: input.name.trim(),
         productIds: input.productIds,
         noteOptionIds: input.noteOptionIds,
+        selectionMode: input.selectionMode || "MULTIPLE",
+        isRequired: input.isRequired ?? false,
         sortOrder: input.sortOrder ?? 0,
         isActive: input.isActive ?? true,
       });
@@ -537,6 +630,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             name,
             productIds,
             noteOptionIds,
+            selectionMode: row.selection_mode === "single" || row.selection_mode === "SINGLE" || row["選擇模式"] === "單選" ? "SINGLE" : "MULTIPLE",
+            isRequired: asBoolean(row.is_required || row["必填"], false),
             sortOrder: Number(row.sort_order || index + 1),
             isActive: asBoolean(row.is_active, true),
           };

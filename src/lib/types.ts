@@ -82,6 +82,8 @@ export interface ProductNoteGroup {
   name: string;
   productIds: string[];
   noteOptionIds: string[];
+  selectionMode: "SINGLE" | "MULTIPLE";
+  isRequired: boolean;
   sortOrder: number;
   isActive: boolean;
 }
