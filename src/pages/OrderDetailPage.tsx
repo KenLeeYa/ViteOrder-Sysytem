@@ -54,10 +54,12 @@ export function OrderDetailPage() {
 
   function cancelWithPin() {
     if (!order) return;
-    const pin = window.prompt("請輸入 4 位數取消 PIN");
-    if (pin !== data.store.cancelPin) {
-      window.alert("PIN 錯誤，未取消訂單。");
-      return;
+    if (order.status === "COMPLETED") {
+      const pin = window.prompt("已完成訂單需輸入 4 位數取消 PIN");
+      if (pin !== data.store.cancelPin) {
+        window.alert("PIN 錯誤，未取消訂單。");
+        return;
+      }
     }
     cancelOrder(order.id, "訂單取消");
   }

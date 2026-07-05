@@ -218,7 +218,7 @@ const seedProductNoteGroups: ProductNoteGroup[] = [
 
 export function createSeedData(): AppData {
   return {
-    catalogVersion: 6,
+    catalogVersion: 7,
     organization: {
       id: "org-vietorder-demo",
       name: "VietOrder 總部",

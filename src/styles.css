@@ -941,6 +941,39 @@ textarea {
   color: #475349;
 }
 
+.grouped-selector {
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.grouped-selector details {
+  border: 1px solid #ded7ca;
+  border-radius: 8px;
+  background: #fffdf8;
+}
+
+.grouped-selector summary {
+  cursor: pointer;
+  padding: 10px;
+  font-weight: 900;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.grouped-selector summary span {
+  color: #697169;
+  font-size: 0.84rem;
+}
+
+.selector-options {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
 .checkbox-line input {
   min-height: auto;
 }

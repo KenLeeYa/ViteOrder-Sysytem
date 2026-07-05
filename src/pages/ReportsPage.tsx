@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { MetricCard } from "../components/MetricCard";
 import { PageHeader } from "../components/PageHeader";
 import { buildDailyReportCsv, buildProductSalesCsv, downloadCsv } from "../lib/csv";
@@ -8,6 +8,46 @@ import { paymentLabel } from "../lib/labels";
 import { formatMoney } from "../lib/money";
 import { productSalesStatistics, rangeReport } from "../lib/report";
 import { useStore } from "../lib/store";
+import type { AppData, Branch } from "../lib/types";
+
+function isHeadquarters(data: AppData) {
+  return data.store.id === data.branches[0]?.id || data.branches.find((branch) => branch.id === data.store.id)?.code === "MAIN";
+}
+
+function branchStorageKey(branchId: string) {
+  return branchId === "store-vietorder-demo" ? "vietorder-data-v1" : `vietorder-data-v1-${branchId}`;
+}
+
+function readBranchData(branch: Branch, currentData: AppData) {
+  if (branch.id === currentData.store.id) return currentData;
+  const raw = localStorage.getItem(branchStorageKey(branch.id));
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as AppData;
+  } catch {
+    return null;
+  }
+}
+
+function combineBranchData(base: AppData, sources: AppData[]) {
+  const uniqueById = <T extends { id: string }>(items: T[]) => [...new Map(items.map((item) => [item.id, item])).values()];
+  return {
+    ...base,
+    orders: sources.flatMap((source) => source.orders || []),
+    payments: sources.flatMap((source) => source.payments || []),
+    products: uniqueById(sources.flatMap((source) => source.products || [])),
+    categories: uniqueById(sources.flatMap((source) => source.categories || [])),
+  };
+}
+
+function BranchReportSelector({ branches, value, onChange }: { branches: Branch[]; value: string; onChange: (value: string) => void }) {
+  return (
+    <select value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="ALL">全部分店</option>
+      {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>)}
+    </select>
+  );
+}
 
 function RangeControls({
   period,
@@ -56,19 +96,27 @@ function RangeControls({
 
 export function DailyReportPage() {
   const { data } = useStore();
+  const canViewBranches = isHeadquarters(data);
+  const branches = data.branches.filter((branch) => branch.isActive);
+  const [branchFilter, setBranchFilter] = useState(canViewBranches ? "ALL" : data.store.id);
+  const branchData = useMemo(() => branches.map((branch) => ({ branch, data: readBranchData(branch, data) })).filter((item) => item.data), [branches, data]);
+  const selectedBranchData = branchFilter === "ALL" ? branchData.map((item) => item.data!) : branchData.filter((item) => item.branch.id === branchFilter).map((item) => item.data!);
+  const reportData = canViewBranches ? combineBranchData(data, selectedBranchData.length ? selectedBranchData : [data]) : data;
   const today = todayInputValue();
   const [period, setPeriod] = useState<ReportPeriod>("day");
   const [anchor, setAnchor] = useState(today);
   const [customStart, setCustomStart] = useState(today);
   const [customEnd, setCustomEnd] = useState(today);
   const range = resolveReportRange(period, anchor, customStart, customEnd);
-  const report = rangeReport(data, range.start, range.end);
+  const report = rangeReport(reportData, range.start, range.end);
+  const branchReports = canViewBranches ? branchData.map((item) => ({ branch: item.branch, report: rangeReport(item.data!, range.start, range.end) })) : [];
 
   return (
     <section>
       <PageHeader title="銷售日報" eyebrow="Sales Report">
+        {canViewBranches && <BranchReportSelector branches={branches} value={branchFilter} onChange={setBranchFilter} />}
         <RangeControls period={period} setPeriod={setPeriod} anchor={anchor} setAnchor={setAnchor} customStart={customStart} setCustomStart={setCustomStart} customEnd={customEnd} setCustomEnd={setCustomEnd} />
-        <button className="secondary-button" onClick={() => downloadCsv(`vietorder-report-${range.start}-${range.end}.csv`, buildDailyReportCsv(data, range.start, range.end))}>
+        <button className="secondary-button" onClick={() => downloadCsv(`vietorder-report-${branchFilter}-${range.start}-${range.end}.csv`, buildDailyReportCsv(reportData, range.start, range.end))}>
           <Download size={17} />
           CSV
         </button>
@@ -80,6 +128,22 @@ export function DailyReportPage() {
         <MetricCard label="淨銷售" value={formatMoney(report.netSales)} tone="good" />
         <MetricCard label="平均客單" value={formatMoney(report.averageTicketSize)} />
       </div>
+      {canViewBranches && (
+        <div className="panel">
+          <h2>分店營收統計</h2>
+          <div className="data-table four">
+            <div className="table-head"><span>分店</span><span>淨銷售</span><span>訂單數</span><span>平均客單</span></div>
+            {branchReports.map(({ branch, report }) => (
+              <div className="table-row" key={branch.id}>
+                <span>{branch.name}</span>
+                <span>{formatMoney(report.netSales)}</span>
+                <span>{report.paidOrderCount}</span>
+                <span>{formatMoney(report.averageTicketSize)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="panel">
         <h2>結帳模組統計</h2>
         <div className="data-table">
@@ -113,24 +177,48 @@ export function DailyReportPage() {
 
 export function ProductReportPage() {
   const { data } = useStore();
+  const canViewBranches = isHeadquarters(data);
+  const branches = data.branches.filter((branch) => branch.isActive);
+  const [branchFilter, setBranchFilter] = useState(canViewBranches ? "ALL" : data.store.id);
+  const branchData = useMemo(() => branches.map((branch) => ({ branch, data: readBranchData(branch, data) })).filter((item) => item.data), [branches, data]);
+  const selectedBranchData = branchFilter === "ALL" ? branchData.map((item) => item.data!) : branchData.filter((item) => item.branch.id === branchFilter).map((item) => item.data!);
+  const reportData = canViewBranches ? combineBranchData(data, selectedBranchData.length ? selectedBranchData : [data]) : data;
   const today = todayInputValue();
   const [period, setPeriod] = useState<ReportPeriod>("day");
   const [anchor, setAnchor] = useState(today);
   const [customStart, setCustomStart] = useState(today);
   const [customEnd, setCustomEnd] = useState(today);
   const range = resolveReportRange(period, anchor, customStart, customEnd);
-  const stats = productSalesStatistics(data, range.start, range.end);
+  const stats = productSalesStatistics(reportData, range.start, range.end);
+  const branchProductStats = canViewBranches ? branchData.map((item) => ({ branch: item.branch, report: rangeReport(item.data!, range.start, range.end) })) : [];
 
   return (
     <section>
       <PageHeader title="銷售統計" eyebrow="Sales Statistics">
+        {canViewBranches && <BranchReportSelector branches={branches} value={branchFilter} onChange={setBranchFilter} />}
         <RangeControls period={period} setPeriod={setPeriod} anchor={anchor} setAnchor={setAnchor} customStart={customStart} setCustomStart={setCustomStart} customEnd={customEnd} setCustomEnd={setCustomEnd} />
-        <button className="secondary-button" onClick={() => downloadCsv(`vietorder-product-sales-${range.start}-${range.end}.csv`, buildProductSalesCsv(data, range.start, range.end))}>
+        <button className="secondary-button" onClick={() => downloadCsv(`vietorder-product-sales-${branchFilter}-${range.start}-${range.end}.csv`, buildProductSalesCsv(reportData, range.start, range.end))}>
           <Download size={17} />
           CSV
         </button>
       </PageHeader>
       <p className="range-caption">統計區間：{range.start === range.end ? range.start : `${range.start} ~ ${range.end}`}</p>
+      {canViewBranches && (
+        <div className="panel">
+          <h2>分店銷售統計</h2>
+          <div className="data-table four">
+            <div className="table-head"><span>分店</span><span>淨銷售</span><span>訂單數</span><span>平均客單</span></div>
+            {branchProductStats.map(({ branch, report }) => (
+              <div className="table-row" key={branch.id}>
+                <span>{branch.name}</span>
+                <span>{formatMoney(report.netSales)}</span>
+                <span>{report.paidOrderCount}</span>
+                <span>{formatMoney(report.averageTicketSize)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="panel">
         <h2>分類群組統計</h2>
         <div className="data-table four">

@@ -160,4 +160,52 @@ test.describe("mobile and tablet core flows", () => {
     await page.goto("/orders");
     await expect(page.locator(".order-card")).toHaveCount(0);
   });
+
+  test("pending order cancellation does not require PIN", async ({ page }) => {
+    await loginAsOwner(page);
+    await page.locator(".product-card").first().click();
+    await page.locator(".cart-line .quick-notes button").first().click();
+    await page.locator(".cart-panel .primary-button").click();
+    await expect(page).toHaveURL(/\/orders\/order-/);
+    await page.goto("/orders");
+
+    let dialogCount = 0;
+    page.on("dialog", async (dialog) => {
+      dialogCount += 1;
+      await dialog.dismiss();
+    });
+    await page.locator(".order-card .small-button.danger").first().click();
+    await expect(page.locator(".status-pill").first()).toContainText("已取消");
+    expect(dialogCount).toBe(0);
+  });
+
+  test("headquarters controls branch setup and branch owners do not", async ({ page }) => {
+    await page.goto("/login");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.getByRole("button", { name: "登入" }).click();
+    await page.goto("/admin/settings");
+    await expect(page.getByRole("heading", { name: "總部 / 分店" })).toBeVisible();
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: "登出" }).click();
+    await page.getByLabel("門市").selectOption("store-vietorder-branch-1");
+    await page.getByRole("button", { name: "登入" }).click();
+    await page.goto("/admin/settings");
+    await expect(page.getByRole("heading", { name: "總部 / 分店" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "結帳模組" })).toBeVisible();
+  });
+
+  test("headquarters reports show branch selector and note product mapping is grouped", async ({ page }) => {
+    await loginAsOwner(page);
+    await page.goto("/reports/daily");
+    await expect(page.getByRole("combobox").first()).toContainText("全部分店");
+    await expect(page.getByRole("heading", { name: "分店營收統計" })).toBeVisible();
+
+    await page.goto("/reports/products");
+    await expect(page.getByRole("heading", { name: "分店銷售統計" })).toBeVisible();
+
+    await page.goto("/admin/product-notes");
+    await expect(page.locator(".grouped-selector details").first()).toBeVisible();
+  });
 });

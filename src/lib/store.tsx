@@ -282,7 +282,7 @@ function migrateData(parsed: AppData) {
 
 function mergeSeedCatalog(data: AppData) {
   const seed = createSeedData();
-  const currentCatalogVersion = 6;
+  const currentCatalogVersion = 7;
 
   const legacyProductIds = new Set(["prod-chicken-pho", "prod-pork-rice", "prod-spring-roll", "prod-banh-mi", "prod-coffee"]);
   const legacyNoteIds = new Set(["note-spicy", "note-no-sprout", "note-no-lettuce", "note-no-cilantro"]);
@@ -413,6 +413,10 @@ function audit(data: AppData, user: User | null, action: string, entityType: str
     entityId,
     createdAt: new Date().toISOString(),
   });
+}
+
+function isHeadquarters(data: AppData) {
+  return data.store.id === data.branches[0]?.id || data.branches.find((branch) => branch.id === data.store.id)?.code === "MAIN";
 }
 
 function printPayload(order: Order, type: "KITCHEN_TICKET" | "RECEIPT") {
@@ -967,6 +971,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     upsertBranch(input) {
       mutate((draft) => {
+        if (!isHeadquarters(draft)) return;
         draft.branches ||= [];
         const existing = input.id ? draft.branches.find((branch) => branch.id === input.id) : undefined;
         const next = {
@@ -989,6 +994,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     deleteBranch(branchId) {
       mutate((draft) => {
+        if (!isHeadquarters(draft)) return;
         if (branchId === draft.store.id) return;
         draft.branches = (draft.branches || []).filter((branch) => branch.id !== branchId);
         writeBranchRegistry(draft.branches);

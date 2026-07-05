@@ -198,6 +198,14 @@ export function ProductNotesAdminPage() {
   const noteImportRef = useRef<HTMLInputElement>(null);
   const groupImportRef = useRef<HTMLInputElement>(null);
   const products = data.products.slice().sort((a, b) => a.sortOrder - b.sortOrder);
+  const productGroupsByCategory = data.categories
+    .slice()
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((category) => ({
+      category,
+      products: products.filter((product) => product.categoryId === category.id),
+    }))
+    .filter((group) => group.products.length > 0);
   const notes = (data.productNoteOptions || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
   const groups = (data.productNoteGroups || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
   const editingNote = notes.find((note) => note.id === editingNoteId) || null;
@@ -292,7 +300,16 @@ export function ProductNotesAdminPage() {
           <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editingGroup?.sortOrder || 0} /></label>
           <fieldset className="check-grid">
             <legend>對應商品</legend>
-            {products.map((product) => <label className="checkbox-line" key={product.id}><input name="productIds" type="checkbox" value={product.id} defaultChecked={editingGroup?.productIds.includes(product.id) || false} />{product.nameZh}</label>)}
+            <div className="grouped-selector">
+              {productGroupsByCategory.map(({ category, products: groupedProducts }) => (
+                <details key={category.id} open={Boolean(editingGroup?.productIds.some((productId) => groupedProducts.some((product) => product.id === productId)))}>
+                  <summary>{category.nameZh}<span>{groupedProducts.length} 品項</span></summary>
+                  <div className="selector-options">
+                    {groupedProducts.map((product) => <label className="checkbox-line" key={product.id}><input name="productIds" type="checkbox" value={product.id} defaultChecked={editingGroup?.productIds.includes(product.id) || false} />{product.nameZh}</label>)}
+                  </div>
+                </details>
+              ))}
+            </div>
           </fieldset>
           <fieldset className="check-grid">
             <legend>包含註記品項</legend>
@@ -410,6 +427,7 @@ export function CategoriesAdminPage() {
 
 export function SettingsPage() {
   const { data, deleteBranch, deletePaymentMethod, deleteUser, resetDemoData, updateIntegration, updateStoreSettings, upsertBranch, upsertPaymentMethod, upsertUser } = useStore();
+  const isHeadquarters = data.store.id === data.branches[0]?.id || data.branches.find((branch) => branch.id === data.store.id)?.code === "MAIN";
   const [branchEditing, setBranchEditing] = useState<Branch | null>(null);
   const [paymentEditing, setPaymentEditing] = useState<PaymentOption | null>(null);
   const [userEditing, setUserEditing] = useState<User | null>(null);
@@ -504,16 +522,18 @@ export function SettingsPage() {
     <section>
       <PageHeader title="系統設定" eyebrow="Settings" />
       <div className="two-column">
-        <form className="panel form-grid" key={branchEditing?.id || "new-branch"} onSubmit={submitBranch}>
-          <h2>總部 / 分店</h2>
-          <p className="muted">總部：{data.organization.name}</p>
-          <label>分店名稱<input name="name" required defaultValue={branchEditing?.name || ""} /></label>
-          <label>分店代碼<input name="code" required defaultValue={branchEditing?.code || ""} /></label>
-          <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={branchEditing?.isActive ?? true} />啟用</label>
-          <button className="primary-button" type="submit"><Save size={17} />儲存分店</button>
-          {branchEditing && branchEditing.id !== data.store.id && <button className="danger-button" type="button" onClick={() => { deleteBranch(branchEditing.id); setBranchEditing(null); }}>刪除分店</button>}
-          <div className="admin-list">{(data.branches || []).map((branch) => <div className="admin-list-row" key={branch.id}><button className="row-main" type="button" onClick={() => setBranchEditing(branch)}><span>{branch.name}<em>{branch.code} · {branch.isActive ? "啟用" : "停用"}</em></span></button></div>)}</div>
-        </form>
+        {isHeadquarters && (
+          <form className="panel form-grid" key={branchEditing?.id || "new-branch"} onSubmit={submitBranch}>
+            <h2>總部 / 分店</h2>
+            <p className="muted">總部：{data.organization.name}</p>
+            <label>分店名稱<input name="name" required defaultValue={branchEditing?.name || ""} /></label>
+            <label>分店代碼<input name="code" required defaultValue={branchEditing?.code || ""} /></label>
+            <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={branchEditing?.isActive ?? true} />啟用</label>
+            <button className="primary-button" type="submit"><Save size={17} />儲存分店</button>
+            {branchEditing && branchEditing.id !== data.store.id && <button className="danger-button" type="button" onClick={() => { deleteBranch(branchEditing.id); setBranchEditing(null); }}>刪除分店</button>}
+            <div className="admin-list">{(data.branches || []).map((branch) => <div className="admin-list-row" key={branch.id}><button className="row-main" type="button" onClick={() => setBranchEditing(branch)}><span>{branch.name}<em>{branch.code} · {branch.isActive ? "啟用" : "停用"}</em></span></button></div>)}</div>
+          </form>
+        )}
         <form className="panel form-grid" onSubmit={submitStoreSettings}>
           <h2>{data.store.name}</h2>
           <p className="muted">時區：{data.store.timezone}</p>
