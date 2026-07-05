@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createSeedData } from "../../src/lib/seed";
 
 async function loginAsOwner(page: import("@playwright/test").Page) {
@@ -207,5 +210,23 @@ test.describe("mobile and tablet core flows", () => {
 
     await page.goto("/admin/product-notes");
     await expect(page.locator(".grouped-selector details").first()).toBeVisible();
+  });
+
+  test("note group options can be clicked to edit and CSV import can omit ids", async ({ page }) => {
+    await loginAsOwner(page);
+    await page.goto("/admin/product-notes");
+
+    await page.locator(".note-edit-link").first().click();
+    await expect(page.getByRole("heading", { name: "編輯單一註記" })).toBeVisible();
+
+    const noteCsv = join(tmpdir(), `vietorder-note-no-id-${Date.now()}.csv`);
+    const groupCsv = join(tmpdir(), `vietorder-note-group-no-id-${Date.now()}.csv`);
+    writeFileSync(noteCsv, "\ufefflabel,price_delta\n測試註記無ID,12\n", "utf8");
+    writeFileSync(groupCsv, "\ufeffname,product_names,note_labels\n測試群組無ID,牛肉湯河粉,測試註記無ID\n", "utf8");
+
+    await page.getByTestId("note-import-input").setInputFiles(noteCsv);
+    await expect(page.getByText("測試註記無ID").first()).toBeVisible();
+    await page.getByTestId("note-group-import-input").setInputFiles(groupCsv);
+    await expect(page.getByText("測試群組無ID").first()).toBeVisible();
   });
 });

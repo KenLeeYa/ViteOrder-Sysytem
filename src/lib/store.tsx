@@ -839,11 +839,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     importNotesFromRows(rows) {
       mutate((draft) => {
         rows.forEach((row, index) => {
+          const rowId = String(row.id || "").trim();
           const label = row.label || row["註記內容"];
           if (!label) return;
-          const existing = draft.productNoteOptions.find((note) => note.id === row.id || note.label === label);
+          const existing = draft.productNoteOptions.find((note) => (rowId && note.id === rowId) || note.label === label);
           const note: ProductNoteOption = {
-            id: existing?.id || row.id || id("note"),
+            id: existing?.id || rowId || id("note"),
             storeId: draft.store.id,
             label,
             labelEn: row.label_en || undefined,
@@ -865,6 +866,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     importNoteGroupsFromRows(rows) {
       mutate((draft) => {
         rows.forEach((row, index) => {
+          const rowId = String(row.id || "").trim();
           const name = row.name || row["群組名稱"];
           if (!name) return;
           const productIds = splitList(row.product_names || row.product_ids || row["套用商品"])
@@ -874,9 +876,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             .map((value) => draft.productNoteOptions.find((note) => note.id === value || note.label === value)?.id)
             .filter(Boolean) as string[];
           if (productIds.length === 0 || noteOptionIds.length === 0) return;
-          const existing = draft.productNoteGroups.find((group) => group.id === row.id || group.name === name);
+          const existing = draft.productNoteGroups.find((group) => (rowId && group.id === rowId) || group.name === name);
           const group: ProductNoteGroup = {
-            id: existing?.id || row.id || id("group"),
+            id: existing?.id || rowId || id("group"),
             storeId: draft.store.id,
             name,
             productIds,

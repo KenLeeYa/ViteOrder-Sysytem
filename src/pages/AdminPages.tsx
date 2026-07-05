@@ -271,10 +271,10 @@ export function ProductNotesAdminPage() {
       <PageHeader title="註記管理" eyebrow="Product Notes">
         <button className="secondary-button" onClick={() => downloadText("vietorder-notes.csv", toCsv(noteExportRows(notes)))}><Download size={17} />匯出註記</button>
         <button className="secondary-button" onClick={() => noteImportRef.current?.click()}><Upload size={17} />匯入註記</button>
-        <input ref={noteImportRef} type="file" accept=".csv,text/csv" hidden onChange={importNotes} />
+        <input ref={noteImportRef} data-testid="note-import-input" type="file" accept=".csv,text/csv" hidden onChange={importNotes} />
         <button className="secondary-button" onClick={() => downloadText("vietorder-note-groups.csv", toCsv(noteGroupExportRows(data)))}><Download size={17} />匯出群組</button>
         <button className="secondary-button" onClick={() => groupImportRef.current?.click()}><Upload size={17} />匯入群組</button>
-        <input ref={groupImportRef} type="file" accept=".csv,text/csv" hidden onChange={importNoteGroups} />
+        <input ref={groupImportRef} data-testid="note-group-import-input" type="file" accept=".csv,text/csv" hidden onChange={importNoteGroups} />
         <button className="secondary-button" onClick={() => { setEditingNoteId(null); setEditingGroupId(null); }}><Plus size={17} />新增</button>
       </PageHeader>
       <div className="admin-grid">
@@ -313,7 +313,17 @@ export function ProductNotesAdminPage() {
           </fieldset>
           <fieldset className="check-grid">
             <legend>包含註記品項</legend>
-            {notes.map((note) => <label className="checkbox-line" key={note.id}><input name="noteOptionIds" type="checkbox" value={note.id} defaultChecked={editingGroup?.noteOptionIds.includes(note.id) || false} />{note.label} {formatMoney(note.priceDelta || 0)}</label>)}
+            <div className="note-option-picker">
+              {notes.map((note) => (
+                <div className="note-option-choice" key={note.id}>
+                  <label className="checkbox-line"><input name="noteOptionIds" type="checkbox" value={note.id} defaultChecked={editingGroup?.noteOptionIds.includes(note.id) || false} /></label>
+                  <button className="note-edit-link" type="button" onClick={() => setEditingNoteId(note.id)}>
+                    <span>{note.label}</span>
+                    <strong>{formatMoney(note.priceDelta || 0)}</strong>
+                  </button>
+                </div>
+              ))}
+            </div>
           </fieldset>
           <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={editingGroup?.isActive ?? true} />啟用</label>
           <button className="primary-button" type="submit"><Save size={17} />儲存群組</button>

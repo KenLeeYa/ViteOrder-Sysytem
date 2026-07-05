@@ -974,6 +974,43 @@ textarea {
   padding: 0 10px 10px;
 }
 
+.note-option-picker {
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.note-option-choice {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #ded7ca;
+  border-radius: 8px;
+  background: #fffdf8;
+  padding: 8px;
+}
+
+.note-edit-link {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0;
+  text-align: left;
+}
+
+.note-edit-link span {
+  font-weight: 900;
+}
+
+.note-edit-link strong {
+  white-space: nowrap;
+}
+
 .checkbox-line input {
   min-height: auto;
 }
