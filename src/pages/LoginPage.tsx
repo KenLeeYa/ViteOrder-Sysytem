@@ -5,10 +5,10 @@ import { DEFAULT_PASSWORD } from "../lib/seed";
 import { useStore } from "../lib/store";
 
 const demoUsers = [
-  "owner@vietorder.local",
-  "manager@vietorder.local",
-  "staff@vietorder.local",
-  "kitchen@vietorder.local",
+  "hq-owner@vietorder.local",
+  "hq-manager@vietorder.local",
+  "hq-staff@vietorder.local",
+  "hq-kitchen@vietorder.local",
 ];
 
 export function LoginPage() {
@@ -39,7 +39,8 @@ export function LoginPage() {
       setError("登入失敗，請重新整理後再試一次。");
       return;
     }
-    navigate(email.startsWith("kitchen") ? "/kitchen" : "/pos");
+    const signedInUser = userOptions.find((user) => user.email === email);
+    navigate(signedInUser?.role === "KITCHEN" ? "/kitchen" : "/pos");
   }
 
   return (

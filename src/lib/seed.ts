@@ -6,10 +6,10 @@ export const DEFAULT_PASSWORD_HASH =
   "9a4aabf0e5cf71cae2cea646613ce7e2a5919fa758e56819704be25a3a2c1f0b";
 
 const users: User[] = [
-  { id: "user-owner", storeId: STORE_ID, name: "Owner", email: "owner@vietorder.local", passwordHash: DEFAULT_PASSWORD_HASH, role: "OWNER", isActive: true },
-  { id: "user-manager", storeId: STORE_ID, name: "Manager", email: "manager@vietorder.local", passwordHash: DEFAULT_PASSWORD_HASH, role: "MANAGER", isActive: true },
-  { id: "user-staff", storeId: STORE_ID, name: "Staff", email: "staff@vietorder.local", passwordHash: DEFAULT_PASSWORD_HASH, role: "STAFF", isActive: true },
-  { id: "user-kitchen", storeId: STORE_ID, name: "Kitchen", email: "kitchen@vietorder.local", passwordHash: DEFAULT_PASSWORD_HASH, role: "KITCHEN", isActive: true },
+  { id: "user-owner", storeId: STORE_ID, name: "總部 店主", email: "hq-owner@vietorder.local", passwordHash: DEFAULT_PASSWORD_HASH, role: "OWNER", isActive: true },
+  { id: "user-manager", storeId: STORE_ID, name: "總部 店長", email: "hq-manager@vietorder.local", passwordHash: DEFAULT_PASSWORD_HASH, role: "MANAGER", isActive: true },
+  { id: "user-staff", storeId: STORE_ID, name: "總部 員工", email: "hq-staff@vietorder.local", passwordHash: DEFAULT_PASSWORD_HASH, role: "STAFF", isActive: true },
+  { id: "user-kitchen", storeId: STORE_ID, name: "總部 廚房", email: "hq-kitchen@vietorder.local", passwordHash: DEFAULT_PASSWORD_HASH, role: "KITCHEN", isActive: true },
 ];
 
 const categories: Category[] = [

@@ -161,6 +161,39 @@ function writeBranchRegistry(branches: Branch[]) {
   localStorage.setItem(BRANCH_REGISTRY_KEY, JSON.stringify(branches));
 }
 
+const defaultAccountRoles: Array<{ role: Role; slug: string; label: string }> = [
+  { role: "OWNER", slug: "owner", label: "店主" },
+  { role: "MANAGER", slug: "manager", label: "店長" },
+  { role: "STAFF", slug: "staff", label: "員工" },
+  { role: "KITCHEN", slug: "kitchen", label: "廚房" },
+];
+
+function branchAccountScope(branch: Branch) {
+  const isHeadquarters = branch.id === HEADQUARTERS_STORE_ID || branch.code === "MAIN";
+  const code = isHeadquarters ? "hq" : branch.code.toLowerCase().replace(/[^a-z0-9]+/g, "") || branch.id.toLowerCase();
+  const label = isHeadquarters ? "總部" : branch.name.replace(/^VietOrder\s*/, "");
+  return { code, label };
+}
+
+function scopedDefaultUsers(branch: Branch, sourceUsers = createSeedData().users) {
+  const scope = branchAccountScope(branch);
+  return defaultAccountRoles.map(({ role, slug, label }) => {
+    const source = sourceUsers.find((user) => user.role === role)!;
+    return {
+      ...source,
+      id: `user-${scope.code}-${slug}`,
+      storeId: branch.id,
+      name: `${scope.label} ${label}`,
+      email: `${scope.code}-${slug}@vietorder.local`,
+    };
+  });
+}
+
+function shouldReplaceDefaultUsers(users: User[] = []) {
+  if (users.length !== defaultAccountRoles.length) return false;
+  return defaultAccountRoles.every(({ role }) => users.some((user) => user.role === role && /^((hq|br\d+)-)?(owner|manager|staff|kitchen)@vietorder\.local$/.test(user.email)));
+}
+
 function dataForBranch(branchId: string, branches = readBranchRegistry()) {
   const seed = createSeedData();
   const branch = branches.find((candidate) => candidate.id === branchId) || seed.branches[0];
@@ -172,7 +205,7 @@ function dataForBranch(branchId: string, branches = readBranchRegistry()) {
       id: branch.id,
       name: branch.name,
     },
-    users: seed.users.map((user) => ({ ...user, storeId: branch.id })),
+    users: scopedDefaultUsers(branch, seed.users),
     categories: seed.categories.map((category) => ({ ...category, storeId: branch.id })),
     products: seed.products.map((product) => ({ ...product, storeId: branch.id })),
     productNoteOptions: seed.productNoteOptions.map((note) => ({ ...note, storeId: branch.id })),
@@ -220,6 +253,8 @@ function migrateData(parsed: AppData) {
     enabledOrderTypes: parsed.store.enabledOrderTypes || seed.store.enabledOrderTypes,
     paymentMethods: [...paymentMethodMap.values()].map((method) => ({ ...method, linkedPlatforms: method.linkedPlatforms || platformDefaults(method.id) })),
   };
+  const branch = branches.find((candidate) => candidate.id === store.id) || seed.branches[0];
+  const users = shouldReplaceDefaultUsers(parsed.users) ? scopedDefaultUsers(branch, seed.users) : parsed.users || scopedDefaultUsers(branch, seed.users);
   store.paymentMethods = store.paymentMethods.map((method) => ({
     ...method,
     availableInPos: method.availableInPos ?? true,
@@ -256,6 +291,7 @@ function migrateData(parsed: AppData) {
       branches,
       integrations,
       store,
+      users,
       productNoteOptions: [...noteByLabel.values()],
       productNoteGroups: [...productNoteMap.entries()].map(([productId, noteOptionIds], index) => ({
         id: id("group"),
@@ -277,6 +313,7 @@ function migrateData(parsed: AppData) {
     branches,
     integrations,
     store,
+    users,
     productNoteOptions: parsed.productNoteOptions || seed.productNoteOptions,
     productNoteGroups: parsed.productNoteGroups || seed.productNoteGroups,
     printJobs: parsed.printJobs || [],

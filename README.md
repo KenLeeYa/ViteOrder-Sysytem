@@ -76,10 +76,14 @@ ChangeMe123!
 
 | 角色 | Email |
 | --- | --- |
-| 店主 | owner@vietorder.local |
-| 店長 | manager@vietorder.local |
-| 員工 | staff@vietorder.local |
-| 廚房 | kitchen@vietorder.local |
+| 總部店主 | hq-owner@vietorder.local |
+| 總部店長 | hq-manager@vietorder.local |
+| 總部員工 | hq-staff@vietorder.local |
+| 總部廚房 | hq-kitchen@vietorder.local |
+| 分店一店主 | br01-owner@vietorder.local |
+| 分店一店長 | br01-manager@vietorder.local |
+| 分店一員工 | br01-staff@vietorder.local |
+| 分店一廚房 | br01-kitchen@vietorder.local |
 
 ## 已完成 MVP 流程
 

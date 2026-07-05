@@ -164,6 +164,22 @@ test.describe("mobile and tablet core flows", () => {
     await expect(page.locator(".order-card")).toHaveCount(0);
   });
 
+  test("default login accounts are named by headquarters and branch", async ({ page }) => {
+    await page.goto("/login");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    const branchSelect = page.locator("select").first();
+    const accountSelect = page.locator("select").nth(1);
+
+    await expect(accountSelect).toContainText("總部 店主");
+    await expect(accountSelect).toContainText("hq-owner@vietorder.local");
+
+    await branchSelect.selectOption("store-vietorder-branch-1");
+    await expect(accountSelect).toContainText("分店一 店主");
+    await expect(accountSelect).toContainText("br01-owner@vietorder.local");
+    await expect(accountSelect).not.toContainText("hq-owner@vietorder.local");
+  });
+
   test("pending order cancellation does not require PIN", async ({ page }) => {
     await loginAsOwner(page);
     await page.locator(".product-card").first().click();
