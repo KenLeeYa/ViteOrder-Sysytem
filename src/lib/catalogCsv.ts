@@ -1,4 +1,5 @@
 import type { AppData, ProductNoteGroup, ProductNoteOption } from "./types";
+import { neutralizeCsvFormula } from "./security";
 
 export type CsvRow = Record<string, string>;
 
@@ -51,7 +52,7 @@ export function toCsv(rows: CsvRow[]) {
   if (rows.length === 0) return "\ufeff";
   const headers = Object.keys(rows[0]);
   const escape = (value: string) => {
-    const raw = String(value ?? "");
+    const raw = neutralizeCsvFormula(String(value ?? ""));
     return /[",\n]/.test(raw) ? `"${raw.replaceAll('"', '""')}"` : raw;
   };
   return `\ufeff${[headers, ...rows.map((row) => headers.map((header) => row[header] || ""))]

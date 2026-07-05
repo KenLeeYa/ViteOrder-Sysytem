@@ -10,6 +10,12 @@ const dataDir = join(root, "data");
 const dataFile = join(dataDir, "vietorder-data.json");
 const port = Number(process.env.PORT || 4175);
 const host = process.env.HOST || "0.0.0.0";
+const HEADQUARTERS_STORE_ID = "store-vietorder-demo";
+const MAX_REQUEST_BODY_BYTES = Number(process.env.VIETORDER_MAX_BODY_BYTES || 2_000_000);
+const RATE_LIMIT_WINDOW_MS = Number(process.env.VIETORDER_RATE_LIMIT_WINDOW_MS || 60_000);
+const RATE_LIMIT_MAX = Number(process.env.VIETORDER_RATE_LIMIT_MAX || 180);
+const ALLOW_UNSIGNED_WEBHOOKS = process.env.VIETORDER_ALLOW_UNSIGNED_WEBHOOKS === "true";
+const rateBuckets = new Map();
 
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
@@ -23,25 +29,109 @@ const contentTypes = {
   ".ico": "image/x-icon",
 };
 
-async function readBody(request) {
+function securityHeaders(request) {
+  const protocol = request.headers["x-forwarded-proto"] || (request.socket?.encrypted ? "https" : "http");
+  const headers = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Content-Security-Policy": [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: https: http:",
+      "font-src 'self' data:",
+      "connect-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join("; "),
+  };
+  if (protocol === "https") headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+  return headers;
+}
+
+function withSecurityHeaders(request, headers = {}) {
+  return { ...securityHeaders(request), ...headers };
+}
+
+function clientIp(request) {
+  return String(request.headers["x-forwarded-for"] || request.socket?.remoteAddress || "unknown").split(",")[0].trim();
+}
+
+function logSecurityEvent(request, event, details = {}) {
+  console.warn(JSON.stringify({
+    level: "warn",
+    event,
+    ip: clientIp(request),
+    method: request.method,
+    path: new URL(request.url || "/", `http://${request.headers.host || "localhost"}`).pathname,
+    ...details,
+    at: new Date().toISOString(),
+  }));
+}
+
+function rateLimitKey(request) {
+  const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
+  return `${clientIp(request)}:${url.pathname.split("/").slice(0, 3).join("/")}`;
+}
+
+function isRateLimited(request) {
+  const now = Date.now();
+  const key = rateLimitKey(request);
+  const bucket = rateBuckets.get(key);
+  if (!bucket || now > bucket.resetAt) {
+    rateBuckets.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+  bucket.count += 1;
+  return bucket.count > RATE_LIMIT_MAX;
+}
+
+function isSameOriginRequest(request) {
+  const origin = request.headers.origin;
+  if (!origin) return true;
+  const expected = requestOrigin(request);
+  return origin === expected;
+}
+
+async function readBody(request, limit = MAX_REQUEST_BODY_BYTES) {
   const chunks = [];
-  for await (const chunk of request) chunks.push(chunk);
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > limit) {
+      const error = new Error("Request body too large");
+      error.statusCode = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks).toString("utf8");
 }
 
-async function sendJson(response, status, body) {
-  response.writeHead(status, {
+async function readJsonBody(request) {
+  const body = await readBody(request);
+  return body ? JSON.parse(body) : {};
+}
+
+async function sendJson(request, response, status, body) {
+  response.writeHead(status, withSecurityHeaders(request, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
-  });
+  }));
   response.end(JSON.stringify(body));
 }
 
-async function sendText(response, status, body, contentType = "text/plain; charset=utf-8") {
-  response.writeHead(status, {
+async function sendText(request, response, status, body, contentType = "text/plain; charset=utf-8") {
+  response.writeHead(status, withSecurityHeaders(request, {
     "Content-Type": contentType,
     "Cache-Control": "no-store",
-  });
+  }));
   response.end(body);
 }
 
@@ -55,7 +145,9 @@ async function saveData(data) {
 }
 
 function branchDataFile(branchId) {
-  const safe = sanitizeId(branchId || "main");
+  const raw = String(branchId || "main");
+  if (!isSafeBranchId(raw)) throw new Error("Invalid branch id");
+  const safe = sanitizeId(raw);
   return safe === "store-vietorder-demo" || safe === "main" ? dataFile : join(dataDir, `vietorder-data-${safe}.json`);
 }
 
@@ -160,6 +252,23 @@ function sanitizeId(value) {
   return String(value || randomUUID()).replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 80);
 }
 
+function isSafeBranchId(value) {
+  return /^[a-zA-Z0-9_-]{1,80}$/.test(String(value || ""));
+}
+
+function expectedStoreIdForBranch(branchId) {
+  const raw = String(branchId || "main");
+  if (!isSafeBranchId(raw)) return "";
+  return raw === "main" ? HEADQUARTERS_STORE_ID : raw;
+}
+
+function validateAppDataPayload(data, branchId) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+  if (!data.store || typeof data.store.id !== "string") return false;
+  if (data.store.id !== expectedStoreIdForBranch(branchId)) return false;
+  return ["orders", "payments", "products", "categories", "users"].every((key) => Array.isArray(data[key]));
+}
+
 function externalPlatformFromPath(pathname) {
   if (pathname.includes("foodpanda")) return "FOODPANDA";
   if (pathname.includes("ubereats")) return "UBEREATS";
@@ -168,7 +277,7 @@ function externalPlatformFromPath(pathname) {
 
 function verifyWebhookSecret(data, platform, request) {
   const integration = (data.integrations || []).find((item) => item.platform === platform);
-  if (!integration?.webhookSecret) return true;
+  if (!integration?.webhookSecret) return ALLOW_UNSIGNED_WEBHOOKS;
   const provided = request.headers["x-vietorder-webhook-secret"] || request.headers["x-webhook-secret"];
   return provided === integration.webhookSecret;
 }
@@ -265,7 +374,7 @@ async function serveStatic(request, response) {
   const requestedPath = pathname === "/" ? "/index.html" : pathname;
   const filePath = normalize(join(distDir, requestedPath));
   if (!filePath.startsWith(distDir)) {
-    response.writeHead(403);
+    response.writeHead(403, withSecurityHeaders(request, { "Content-Type": "text/plain; charset=utf-8" }));
     response.end("Forbidden");
     return;
   }
@@ -273,22 +382,29 @@ async function serveStatic(request, response) {
   try {
     const fileStat = await stat(filePath);
     if (!fileStat.isFile()) throw new Error("Not a file");
-    response.writeHead(200, {
+    response.writeHead(200, withSecurityHeaders(request, {
       "Content-Type": contentTypes[extname(filePath)] || "application/octet-stream",
       "Cache-Control": requestedPath === "/index.html" ? "no-store" : "public, max-age=31536000, immutable",
-    });
+    }));
     response.end(await readFile(filePath));
   } catch {
-    response.writeHead(200, {
+    response.writeHead(200, withSecurityHeaders(request, {
       "Content-Type": contentTypes[".html"],
       "Cache-Control": "no-store",
-    });
+    }));
     response.end(await readFile(join(distDir, "index.html")));
   }
 }
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
+  response.setHeader("X-Request-Id", randomUUID());
+
+  if (url.pathname.startsWith("/api/") && isRateLimited(request)) {
+    logSecurityEvent(request, "rate_limit_exceeded");
+    await sendJson(request, response, 429, { error: "Too many requests" });
+    return;
+  }
 
   if (url.pathname.startsWith("/api/cloudprnt")) {
     try {
@@ -296,8 +412,7 @@ const server = createServer(async (request, response) => {
         const data = await loadData();
         let poll = {};
         try {
-          const body = await readBody(request);
-          poll = body ? JSON.parse(body) : {};
+          poll = await readJsonBody(request);
         } catch {
           poll = {};
         }
@@ -309,12 +424,12 @@ const server = createServer(async (request, response) => {
 
         const job = firstPendingPrintJob(data, poll.jobToken);
         if (!job) {
-          await sendJson(response, 200, { jobReady: false });
+          await sendJson(request, response, 200, { jobReady: false });
           return;
         }
 
         const origin = requestOrigin(request);
-        await sendJson(response, 200, {
+        await sendJson(request, response, 200, {
           jobReady: true,
           mediaTypes: ["text/plain"],
           jobToken: job.id,
@@ -333,25 +448,25 @@ const server = createServer(async (request, response) => {
         if (url.searchParams.has("delete")) {
           const job = completePrintJob(data, token, url.searchParams.get("code") || "OK");
           if (!job) {
-            await sendJson(response, 404, { error: "Print job not found" });
+            await sendJson(request, response, 404, { error: "Print job not found" });
             return;
           }
           await saveData(data);
-          await sendText(response, 200, "");
+          await sendText(request, response, 200, "");
           return;
         }
 
         if (token) {
           const job = firstPendingPrintJob(data, token);
           if (!job) {
-            await sendJson(response, 404, { error: "Print job not found" });
+            await sendJson(request, response, 404, { error: "Print job not found" });
             return;
           }
-          await sendText(response, 200, job.payload || "", "text/plain; charset=utf-8");
+          await sendText(request, response, 200, job.payload || "", "text/plain; charset=utf-8");
           return;
         }
 
-        await sendJson(response, 200, {
+        await sendJson(request, response, 200, {
           title: "VietOrder CloudPRNT",
           version: "1.0",
           serverSupport: ["cloudprnt-http"],
@@ -365,17 +480,17 @@ const server = createServer(async (request, response) => {
         const token = pathParts[3] === "job" ? decodeURIComponent(pathParts[4] || "") : url.searchParams.get("token");
         const job = completePrintJob(data, token, url.searchParams.get("code") || "OK");
         if (!job) {
-          await sendJson(response, 404, { error: "Print job not found" });
+          await sendJson(request, response, 404, { error: "Print job not found" });
           return;
         }
         await saveData(data);
-        await sendText(response, 200, "");
+        await sendText(request, response, 200, "");
         return;
       }
 
-      await sendJson(response, 405, { error: "Method not allowed" });
+      await sendJson(request, response, 405, { error: "Method not allowed" });
     } catch {
-      await sendJson(response, 404, { error: "No shared data yet" });
+      await sendJson(request, response, 404, { error: "No shared data yet" });
     }
     return;
   }
@@ -387,35 +502,40 @@ const server = createServer(async (request, response) => {
         const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
         const status = url.searchParams.get("status") || "PENDING";
         const jobs = (data.printJobs || []).filter((job) => !status || job.status === status);
-        await sendJson(response, 200, jobs);
+        await sendJson(request, response, 200, jobs);
       } catch {
-        await sendJson(response, 404, { error: "No shared data yet" });
+        await sendJson(request, response, 404, { error: "No shared data yet" });
       }
       return;
     }
 
     if (request.method === "PATCH") {
       try {
+        if (!isSameOriginRequest(request)) {
+          logSecurityEvent(request, "cross_origin_print_update_blocked", { origin: request.headers.origin });
+          await sendJson(request, response, 403, { error: "Cross-origin print updates are blocked" });
+          return;
+        }
         const id = decodeURIComponent((request.url || "").split("/").pop() || "");
-        const input = JSON.parse(await readBody(request));
+        const input = await readJsonBody(request);
         const data = await loadData();
         const job = (data.printJobs || []).find((candidate) => candidate.id === id);
         if (!job) {
-          await sendJson(response, 404, { error: "Print job not found" });
+          await sendJson(request, response, 404, { error: "Print job not found" });
           return;
         }
         job.status = input.status === "FAILED" ? "FAILED" : "PRINTED";
         job.error = input.error || undefined;
         job.printedAt = new Date().toISOString();
         await saveData(data);
-        await sendJson(response, 200, job);
-      } catch {
-        await sendJson(response, 400, { error: "Invalid request" });
+        await sendJson(request, response, 200, job);
+      } catch (error) {
+        await sendJson(request, response, error?.statusCode || 400, { error: error?.statusCode === 413 ? "Request body too large" : "Invalid request" });
       }
       return;
     }
 
-    await sendJson(response, 405, { error: "Method not allowed" });
+    await sendJson(request, response, 405, { error: "Method not allowed" });
     return;
   }
 
@@ -425,18 +545,18 @@ const server = createServer(async (request, response) => {
       const platformName = url.pathname.split("/")[4]?.toLowerCase();
       const platform = platformName === "foodpanda" ? "FOODPANDA" : platformName === "ubereats" ? "UBEREATS" : null;
       if (!platform) {
-        await sendJson(response, 404, { error: "Unknown platform" });
+        await sendJson(request, response, 404, { error: "Unknown platform" });
         return;
       }
       const payload = buildMenuPayload(data, platform);
       if (request.method === "GET") {
-        await sendJson(response, 200, payload);
+        await sendJson(request, response, 200, payload);
         return;
       }
       if (request.method === "POST" && url.pathname.endsWith("/sync")) {
         const integration = (data.integrations || []).find((item) => item.platform === platform);
         const ready = Boolean(integration?.enabled && integration.menuSyncEnabled && integration.clientId && integration.clientSecret);
-        await sendJson(response, 200, {
+        await sendJson(request, response, 200, {
           ok: ready,
           platform,
           message: ready ? "Menu payload is ready for provider API submission." : "Provider credentials or menu sync switch are not complete yet.",
@@ -444,47 +564,48 @@ const server = createServer(async (request, response) => {
         });
         return;
       }
-      await sendJson(response, 405, { error: "Method not allowed" });
+      await sendJson(request, response, 405, { error: "Method not allowed" });
     } catch {
-      await sendJson(response, 404, { error: "No shared data yet" });
+      await sendJson(request, response, 404, { error: "No shared data yet" });
     }
     return;
   }
 
   if (url.pathname.startsWith("/api/external/")) {
     if (request.method !== "POST") {
-      await sendJson(response, 405, { error: "Method not allowed" });
+      await sendJson(request, response, 405, { error: "Method not allowed" });
       return;
     }
     try {
       const platform = externalPlatformFromPath(url.pathname);
       if (!platform) {
-        await sendJson(response, 404, { error: "Unknown platform" });
+        await sendJson(request, response, 404, { error: "Unknown platform" });
         return;
       }
       const data = await loadData();
       if (!verifyWebhookSecret(data, platform, request)) {
-        await sendJson(response, 401, { error: "Invalid webhook secret" });
+        logSecurityEvent(request, "invalid_or_missing_webhook_secret", { platform });
+        await sendJson(request, response, 401, { error: "Invalid webhook secret" });
         return;
       }
-      const body = JSON.parse(await readBody(request) || "{}");
+      const body = await readJsonBody(request);
       if (platform === "UBEREATS" && body.event_type && !String(body.event_type).toLowerCase().includes("order")) {
-        await sendJson(response, 200, { ok: true, ignored: true });
+        await sendJson(request, response, 200, { ok: true, ignored: true });
         return;
       }
       data.orders ||= [];
       const order = normalizeExternalOrder(data, platform, body);
       const existing = data.orders.find((candidate) => candidate.id === order.id);
       if (existing) {
-        await sendJson(response, 200, { ok: true, duplicate: true, orderId: existing.id, orderNo: existing.orderNo });
+        await sendJson(request, response, 200, { ok: true, duplicate: true, orderId: existing.id, orderNo: existing.orderNo });
         return;
       }
       data.orders.unshift(order);
       enqueuePrintJob(data, order, "KITCHEN_TICKET");
       await saveData(data);
-      await sendJson(response, 201, { ok: true, orderId: order.id, orderNo: order.orderNo, source: platform });
-    } catch {
-      await sendJson(response, 400, { error: "Invalid external order payload" });
+      await sendJson(request, response, 201, { ok: true, orderId: order.id, orderNo: order.orderNo, source: platform });
+    } catch (error) {
+      await sendJson(request, response, error?.statusCode || 400, { error: error?.statusCode === 413 ? "Request body too large" : "Invalid external order payload" });
     }
     return;
   }
@@ -493,29 +614,40 @@ const server = createServer(async (request, response) => {
     if (request.method === "GET") {
       try {
         const body = await readFile(branchDataFile(url.searchParams.get("branch")), "utf8");
-        response.writeHead(200, {
+        response.writeHead(200, withSecurityHeaders(request, {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store",
-        });
+        }));
         response.end(body);
       } catch {
-        await sendJson(response, 404, { error: "No shared data yet" });
+        await sendJson(request, response, 404, { error: "No shared data yet" });
       }
       return;
     }
 
     if (request.method === "PUT") {
       try {
-        const body = await readBody(request);
-        await saveDataForRequest(request, JSON.parse(body));
-        await sendJson(response, 200, { ok: true });
-      } catch {
-        await sendJson(response, 400, { error: "Invalid JSON" });
+        if (!isSameOriginRequest(request)) {
+          logSecurityEvent(request, "cross_origin_data_write_blocked", { origin: request.headers.origin });
+          await sendJson(request, response, 403, { error: "Cross-origin data writes are blocked" });
+          return;
+        }
+        const data = await readJsonBody(request);
+        const branchId = url.searchParams.get("branch");
+        if (!validateAppDataPayload(data, branchId)) {
+          logSecurityEvent(request, "invalid_data_payload", { branchId: sanitizeId(branchId || "main") });
+          await sendJson(request, response, 400, { error: "Invalid branch data payload" });
+          return;
+        }
+        await saveDataForRequest(request, data);
+        await sendJson(request, response, 200, { ok: true });
+      } catch (error) {
+        await sendJson(request, response, error?.statusCode || 400, { error: error?.statusCode === 413 ? "Request body too large" : "Invalid JSON" });
       }
       return;
     }
 
-    await sendJson(response, 405, { error: "Method not allowed" });
+    await sendJson(request, response, 405, { error: "Method not allowed" });
     return;
   }
 

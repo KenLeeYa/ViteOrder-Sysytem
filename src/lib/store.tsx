@@ -4,6 +4,7 @@ import { hashPassword } from "./auth";
 import { asBoolean, splitList, type CsvRow } from "./catalogCsv";
 import { createId } from "./id";
 import { clampDiscount, itemSubtotal } from "./money";
+import { isSafeImageUrl, normalizeSafeImageUrl } from "./security";
 import { createSeedData } from "./seed";
 import type { AppData, Branch, Category, IntegrationSetting, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "./types";
 
@@ -27,7 +28,7 @@ const productSchema = z.object({
   mnemonicCode: z.string().optional(),
   description: z.string().optional(),
   price: z.coerce.number().int().min(0),
-  imageUrl: z.string().url().optional().or(z.literal("")),
+  imageUrl: z.string().max(1_000_000).refine(isSafeImageUrl, "Invalid or unsafe image URL").optional().or(z.literal("")),
   sortOrder: z.coerce.number().int().min(0),
   isActive: z.boolean(),
 });
@@ -705,14 +706,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         mnemonicCode: input.mnemonicCode?.trim().toUpperCase(),
         description: input.description,
         price: input.price,
-        imageUrl: input.imageUrl || "",
+        imageUrl: normalizeSafeImageUrl(input.imageUrl),
         sortOrder: input.sortOrder ?? 0,
         isActive: input.isActive ?? true,
       });
       mutate((draft) => {
         const existing = input.id ? draft.products.find((product) => product.id === input.id) : undefined;
-        if (existing) Object.assign(existing, parsed, { imageUrl: parsed.imageUrl || undefined });
-        else draft.products.push({ id: id("prod"), storeId: draft.store.id, ...parsed, imageUrl: parsed.imageUrl || undefined });
+        if (existing) Object.assign(existing, parsed, { imageUrl: normalizeSafeImageUrl(parsed.imageUrl) || undefined });
+        else draft.products.push({ id: id("prod"), storeId: draft.store.id, ...parsed, imageUrl: normalizeSafeImageUrl(parsed.imageUrl) || undefined });
         audit(draft, currentUser, existing ? "UPDATE_PRODUCT" : "CREATE_PRODUCT", "Product", existing?.id);
       });
     },
@@ -825,7 +826,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             nameTh: row.name_th || undefined,
             nameMs: row.name_ms || undefined,
             description: row.description || row["備註"] || undefined,
-            imageUrl: row.image_url || undefined,
+            imageUrl: normalizeSafeImageUrl(row.image_url) || undefined,
             mnemonicCode: row.mnemonic_code || undefined,
             price: Number(String(row.price || row["價格"] || "0").replace(/[$,]/g, "")) || 0,
             sortOrder: Number(row.sort_order || index + 1),

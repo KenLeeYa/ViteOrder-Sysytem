@@ -1,8 +1,9 @@
 import type { AppData } from "./types";
 import { productSalesStatistics, rangeReport } from "./report";
+import { neutralizeCsvFormula } from "./security";
 
 function cell(value: unknown) {
-  const raw = String(value ?? "");
+  const raw = neutralizeCsvFormula(String(value ?? ""));
   return /[",\n]/.test(raw) ? `"${raw.replaceAll('"', '""')}"` : raw;
 }
 

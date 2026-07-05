@@ -25,6 +25,9 @@ jobs:
       - name: Unit tests
         run: npm run test
 
+      - name: Dependency audit
+        run: npm audit --audit-level=moderate
+
       - name: Production build
         run: npm run build
 
