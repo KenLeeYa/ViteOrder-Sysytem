@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   categoryName,
   customerLanguages,
+  noteGroupName,
   noteLabel,
   orderTypeI18n,
   productName,
@@ -253,7 +254,7 @@ export function PublicMenuPage() {
                 </div>
                 {groups.map((group) => (
                   <div className="quick-notes" key={group.id}>
-                    <span className="note-group-title">{group.name} {group.isRequired && "*"}</span>
+                    <span className="note-group-title">{noteGroupName(group, language)} {group.isRequired && "*"}</span>
                     {group.noteOptionIds
                       .map((id) => data.productNoteOptions.find((item) => item.id === id && item.isActive))
                       .filter(Boolean)

@@ -1,4 +1,4 @@
-import type { Category, OrderType, Product, ProductNoteOption } from "./types";
+import type { Category, OrderType, Product, ProductNoteGroup, ProductNoteOption } from "./types";
 
 export type CustomerLanguage = "zh" | "en" | "vi" | "ja" | "ko" | "th" | "ms";
 export type PosLanguage = "zh" | "vi";
@@ -54,6 +54,18 @@ export function noteLabel(note: ProductNoteOption, language: Language) {
     ko: note.labelKo,
     th: note.labelTh,
     ms: note.labelMs,
+  });
+}
+
+export function noteGroupName(group: ProductNoteGroup, language: Language) {
+  return pick(language, {
+    zh: group.name,
+    en: group.nameEn,
+    vi: group.nameVi,
+    ja: group.nameJa,
+    ko: group.nameKo,
+    th: group.nameTh,
+    ms: group.nameMs,
   });
 }
 

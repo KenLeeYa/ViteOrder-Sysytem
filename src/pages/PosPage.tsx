@@ -2,7 +2,7 @@ import { Minus, Plus, Send, ShoppingBag, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
-import { categoryName, noteLabel, orderTypeI18n, posLanguages, posText, productName, type PosLanguage } from "../lib/i18n";
+import { categoryName, noteGroupName, noteLabel, orderTypeI18n, posLanguages, posText, productName, type PosLanguage } from "../lib/i18n";
 import { formatMoney, itemSubtotal } from "../lib/money";
 import { useStore } from "../lib/store";
 import type { OrderType, ProductNoteGroup, ProductNoteOption } from "../lib/types";
@@ -161,7 +161,7 @@ export function PosPage() {
                 </div>
                 {groups.map((group) => (
                   <div className="quick-notes" key={group.id}>
-                    <span className="note-group-title">{group.name} {group.isRequired && "*"}</span>
+                    <span className="note-group-title">{noteGroupName(group, language)} {group.isRequired && "*"}</span>
                     {group.noteOptionIds.map((id) => data.productNoteOptions.find((note) => note.id === id && note.isActive)).filter(Boolean).map((note) => (
                       <button key={note!.id} className={line.noteOptionIds.includes(note!.id) ? "active" : ""} onClick={() => toggleLineNote(line.productId, note!.id, group)}>{noteButtonLabel(note!)}</button>
                     ))}

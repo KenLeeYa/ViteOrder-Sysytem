@@ -130,6 +130,12 @@ export function noteGroupExportRows(data: AppData): CsvRow[] {
   return data.productNoteGroups.map((group) => ({
     id: group.id,
     name: group.name,
+    name_en: group.nameEn || "",
+    name_vi: group.nameVi || "",
+    name_ja: group.nameJa || "",
+    name_ko: group.nameKo || "",
+    name_th: group.nameTh || "",
+    name_ms: group.nameMs || "",
     product_names: group.productIds
       .map((id) => data.products.find((product) => product.id === id)?.nameZh || id)
       .join(";"),

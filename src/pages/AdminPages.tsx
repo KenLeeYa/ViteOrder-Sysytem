@@ -238,6 +238,12 @@ export function ProductNotesAdminPage() {
     upsertProductNoteGroup({
       id: editingGroup?.id,
       name: String(form.get("name") || ""),
+      nameVi: String(form.get("nameVi") || ""),
+      nameEn: String(form.get("nameEn") || ""),
+      nameJa: String(form.get("nameJa") || ""),
+      nameKo: String(form.get("nameKo") || ""),
+      nameTh: String(form.get("nameTh") || ""),
+      nameMs: String(form.get("nameMs") || ""),
       productIds: form.getAll("productIds").map(String),
       noteOptionIds: form.getAll("noteOptionIds").map(String),
       selectionMode: String(form.get("selectionMode") || "MULTIPLE") as ProductNoteGroup["selectionMode"],
@@ -314,6 +320,12 @@ export function ProductNotesAdminPage() {
         <form className="panel form-grid" key={editingGroup?.id || "new-group"} onSubmit={submitGroup}>
           <h2>{editingGroup ? "編輯註記群組" : "新增註記群組"}</h2>
           <label>群組名稱<input name="name" required placeholder="例如 辣度、加購品項" defaultValue={editingGroup?.name || ""} /></label>
+          <label>越文<input name="nameVi" defaultValue={editingGroup?.nameVi || ""} /></label>
+          <label>英文<input name="nameEn" defaultValue={editingGroup?.nameEn || ""} /></label>
+          <label>日文<input name="nameJa" defaultValue={editingGroup?.nameJa || ""} /></label>
+          <label>韓文<input name="nameKo" defaultValue={editingGroup?.nameKo || ""} /></label>
+          <label>泰文<input name="nameTh" defaultValue={editingGroup?.nameTh || ""} /></label>
+          <label>馬來西亞文<input name="nameMs" defaultValue={editingGroup?.nameMs || ""} /></label>
           <label>選擇模式<select name="selectionMode" defaultValue={editingGroup?.selectionMode || "MULTIPLE"}><option value="SINGLE">單選</option><option value="MULTIPLE">多選</option></select></label>
           <label className="checkbox-line"><input name="isRequired" type="checkbox" defaultChecked={editingGroup?.isRequired || false} />必填</label>
           <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editingGroup?.sortOrder || 0} /></label>

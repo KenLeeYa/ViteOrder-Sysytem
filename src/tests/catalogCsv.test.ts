@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv, productExportRows, splitList, toCsv } from "../lib/catalogCsv";
+import { noteGroupExportRows, parseCsv, productExportRows, splitList, toCsv } from "../lib/catalogCsv";
 import { createSeedData } from "../lib/seed";
 
 describe("catalog CSV helpers", () => {
@@ -17,5 +17,29 @@ describe("catalog CSV helpers", () => {
     expect(rows).toHaveLength(23);
     expect(rows.some((row) => row.name_zh === "牛肉湯河粉" && row.price === "150")).toBe(true);
     expect(toCsv(rows)).toContain("category_name_zh");
+  });
+});
+
+describe("catalog note translations", () => {
+  it("ships complete note translations for every supported customer language", () => {
+    const data = createSeedData();
+    const noteFields = ["labelEn", "labelVi", "labelJa", "labelKo", "labelTh", "labelMs"] as const;
+    const groupFields = ["nameEn", "nameVi", "nameJa", "nameKo", "nameTh", "nameMs"] as const;
+
+    data.productNoteOptions.forEach((note) => {
+      noteFields.forEach((field) => expect(note[field], `${note.id}.${field}`).toBeTruthy());
+    });
+    data.productNoteGroups.forEach((group) => {
+      groupFields.forEach((field) => expect(group[field], `${group.id}.${field}`).toBeTruthy());
+    });
+
+    expect(noteGroupExportRows(data)[0]).toMatchObject({
+      name_en: expect.any(String),
+      name_vi: expect.any(String),
+      name_ja: expect.any(String),
+      name_ko: expect.any(String),
+      name_th: expect.any(String),
+      name_ms: expect.any(String),
+    });
   });
 });

@@ -216,6 +216,47 @@ const seedProductNoteGroups: ProductNoteGroup[] = [
   },
 ];
 
+const noteTranslations: Record<string, Partial<ProductNoteOption>> = {
+  "note-original": { labelEn: "Original", labelVi: "Nguyên vị", labelJa: "オリジナル", labelKo: "기본", labelTh: "รสดั้งเดิม", labelMs: "Asli" },
+  "note-sour-spicy": { labelEn: "Sour & Spicy Soup Base", labelVi: "Nước dùng chua cay", labelJa: "酸っぱ辛いスープベース", labelKo: "새콤매콤한 국물", labelTh: "น้ำซุปเปรี้ยวเผ็ด", labelMs: "Kuah sup masam pedas" },
+  "note-special-laksa": { labelEn: "Laksa Soup Base", labelVi: "Nước dùng laksa", labelJa: "ラクサスープベース", labelKo: "락사 국물", labelTh: "น้ำซุปลักซา", labelMs: "Kuah laksa" },
+  "note-no-nine-layer-basil": { labelEn: "No Thai Basil", labelVi: "Không rau húng quế Thái", labelJa: "タイバジル抜き", labelKo: "타이 바질 빼기", labelTh: "ไม่ใส่โหระพาไทย", labelMs: "Tanpa daun selasih Thai" },
+  "note-no-onion": { labelEn: "No Onion", labelVi: "Không hành tây", labelJa: "玉ねぎ抜き", labelKo: "양파 빼기", labelTh: "ไม่ใส่หัวหอม", labelMs: "Tanpa bawang" },
+  "note-no-rau-ram": { labelEn: "No Lettuce", labelVi: "Không xà lách", labelJa: "レタス抜き", labelKo: "상추 빼기", labelTh: "ไม่ใส่ผักกาดหอม", labelMs: "Tanpa salad" },
+  "note-no-bean-sprout": { labelEn: "No Bean Sprouts", labelVi: "Không giá đỗ", labelJa: "もやし抜き", labelKo: "숙주나물 빼기", labelTh: "ไม่ใส่ถั่วงอก", labelMs: "Tanpa taugeh" },
+  "note-no-cucumber": { labelEn: "No Cucumber", labelVi: "Không dưa leo", labelJa: "きゅうり抜き", labelKo: "오이 빼기", labelTh: "ไม่ใส่แตงกวา", labelMs: "Tanpa timun" },
+  "note-no-pickled-carrot": { labelEn: "No Pickled Carrot & Daikon", labelVi: "Không đồ chua cà rốt và củ cải", labelJa: "にんじんと大根のなます抜き", labelKo: "당근·무 피클 빼기", labelTh: "ไม่ใส่แครอตและหัวไชเท้าดอง", labelMs: "Tanpa acar lobak merah dan lobak putih" },
+  "note-no-peanut": { labelEn: "No Peanut", labelVi: "Không đậu phộng", labelJa: "ピーナッツ抜き", labelKo: "땅콩 빼기", labelTh: "ไม่ใส่ถั่วลิสง", labelMs: "Tanpa kacang tanah" },
+  "note-mild-plus": { labelEn: "Very Mild", labelVi: "Hơi cay", labelJa: "微辛", labelKo: "아주 약간 매운맛", labelTh: "เผ็ดน้อยมาก", labelMs: "Sangat kurang pedas" },
+  "note-small-spicy": { labelEn: "Mild Spicy", labelVi: "Ít cay", labelJa: "小辛", labelKo: "순한 매운맛", labelTh: "เผ็ดน้อย", labelMs: "Kurang pedas" },
+  "note-medium-spicy": { labelEn: "Medium Spicy", labelVi: "Cay vừa", labelJa: "中辛", labelKo: "보통 매운맛", labelTh: "เผ็ดกลาง", labelMs: "Pedas sederhana" },
+  "note-large-spicy": { labelEn: "Hot Spicy", labelVi: "Cay nhiều", labelJa: "辛口", labelKo: "매운맛", labelTh: "เผ็ดมาก", labelMs: "Pedas" },
+  "note-extra-spicy": { labelEn: "Extra Spicy", labelVi: "Rất cay", labelJa: "激辛", labelKo: "아주 매운맛", labelTh: "เผ็ดพิเศษ", labelMs: "Sangat pedas" },
+  "note-add-lemon-juice": { labelEn: "Add Lemon Juice", labelVi: "Thêm nước cốt chanh", labelJa: "レモン汁を追加", labelKo: "레몬즙 추가", labelTh: "เพิ่มน้ำมะนาว", labelMs: "Tambah jus lemon" },
+  "note-add-noodles": { labelEn: "Add Noodles", labelVi: "Thêm mì/bún", labelJa: "麺を追加", labelKo: "면 추가", labelTh: "เพิ่มเส้น", labelMs: "Tambah mi" },
+  "note-double-meat": { labelEn: "Double Meat", labelVi: "Thêm gấp đôi thịt", labelJa: "肉2倍", labelKo: "고기 두 배", labelTh: "เพิ่มเนื้อสองเท่า", labelMs: "Daging dua kali ganda" },
+  "note-add-cilantro": { labelEn: "Extra Cilantro", labelVi: "Thêm rau mùi", labelJa: "パクチー多め", labelKo: "고수 추가", labelTh: "เพิ่มผักชี", labelMs: "Tambah daun ketumbar" },
+  "note-no-cilantro": { labelEn: "No Cilantro", labelVi: "Không rau mùi", labelJa: "パクチー抜き", labelKo: "고수 빼기", labelTh: "ไม่ใส่ผักชี", labelMs: "Tanpa daun ketumbar" },
+  "note-no-mayo": { labelEn: "No Mayonnaise", labelVi: "Không sốt mayonnaise", labelJa: "マヨネーズ抜き", labelKo: "마요네즈 빼기", labelTh: "ไม่ใส่มายองเนส", labelMs: "Tanpa mayonis" },
+  "note-cut": { labelEn: "Cut", labelVi: "Cắt miếng", labelJa: "カットする", labelKo: "잘라 주세요", labelTh: "หั่นเป็นชิ้น", labelMs: "Potong" },
+  "note-no-cut": { labelEn: "Do Not Cut", labelVi: "Không cắt", labelJa: "カットしない", labelKo: "자르지 않기", labelTh: "ไม่ต้องหั่น", labelMs: "Jangan potong" },
+  "note-no-raw-chili": { labelEn: "No Fresh Chili", labelVi: "Không ớt tươi", labelJa: "生唐辛子抜き", labelKo: "생고추 빼기", labelTh: "ไม่ใส่พริกสด", labelMs: "Tanpa cili segar" },
+};
+
+const noteGroupTranslations: Record<string, Partial<ProductNoteGroup>> = {
+  "group-pho-flavor": { nameEn: "Pho Soup Base", nameVi: "Nước dùng phở", nameJa: "フォーのスープ", nameKo: "쌀국수 국물", nameTh: "น้ำซุปเฝอ", nameMs: "Kuah sup pho" },
+  "group-pho-no-toppings": { nameEn: "Pho Items to Remove", nameVi: "Món không thêm cho phở", nameJa: "フォーの抜き項目", nameKo: "쌀국수 제외 항목", nameTh: "รายการที่ไม่ใส่ในเฝอ", nameMs: "Pilihan tanpa bahan untuk pho" },
+  "group-rice-noodle-no-toppings": { nameEn: "Rice Noodle Items to Remove", nameVi: "Món không thêm cho bún", nameJa: "米麺の抜き項目", nameKo: "쌀면 제외 항목", nameTh: "รายการที่ไม่ใส่ในเส้นหมี่ข้าว", nameMs: "Pilihan tanpa bahan untuk mi beras" },
+  "group-spicy-level": { nameEn: "Spice Level", nameVi: "Độ cay", nameJa: "辛さ", nameKo: "매운 정도", nameTh: "ระดับความเผ็ด", nameMs: "Tahap kepedasan" },
+  "group-add-ons": { nameEn: "Add-ons", nameVi: "Món thêm", nameJa: "追加トッピング", nameKo: "추가 옵션", nameTh: "ตัวเลือกเพิ่มเติม", nameMs: "Tambahan" },
+  "group-baguette": { nameEn: "Baguette", nameVi: "Bánh mì", nameJa: "バゲット", nameKo: "바게트", nameTh: "บาแกตต์", nameMs: "Baguette" },
+  "group-condensed-milk-baguette": { nameEn: "Condensed Milk Baguette", nameVi: "Bánh mì sữa đặc", nameJa: "練乳バゲット", nameKo: "연유 바게트", nameTh: "บาแกตต์นมข้นหวาน", nameMs: "Baguette susu pekat manis" },
+  "group-green-papaya": { nameEn: "Green Papaya", nameVi: "Đu đủ xanh", nameJa: "青パパイヤ", nameKo: "그린 파파야", nameTh: "มะละกอดิบ", nameMs: "Betik muda" },
+};
+
+const localizedSeedProductNoteOptions = seedProductNoteOptions.map((note) => ({ ...note, ...noteTranslations[note.id] }));
+const localizedSeedProductNoteGroups = seedProductNoteGroups.map((group) => ({ ...group, ...noteGroupTranslations[group.id] }));
+
 export function createSeedData(): AppData {
   return {
     catalogVersion: 7,
@@ -264,8 +305,8 @@ export function createSeedData(): AppData {
     users,
     categories,
     products: productsWithImages,
-    productNoteOptions: seedProductNoteOptions,
-    productNoteGroups: seedProductNoteGroups,
+    productNoteOptions: localizedSeedProductNoteOptions,
+    productNoteGroups: localizedSeedProductNoteGroups,
     orders: [],
     payments: [],
     printJobs: [],

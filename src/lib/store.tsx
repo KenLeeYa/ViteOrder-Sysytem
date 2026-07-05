@@ -61,6 +61,12 @@ const productNoteOptionSchema = z.object({
 
 const productNoteGroupSchema = z.object({
   name: z.string().min(1),
+  nameVi: z.string().optional(),
+  nameEn: z.string().optional(),
+  nameJa: z.string().optional(),
+  nameKo: z.string().optional(),
+  nameTh: z.string().optional(),
+  nameMs: z.string().optional(),
   productIds: z.array(z.string()).min(1),
   noteOptionIds: z.array(z.string()).min(1),
   selectionMode: z.enum(["SINGLE", "MULTIPLE"]),
@@ -432,6 +438,12 @@ function enrichCatalogTranslations(data: AppData) {
       const seedGroup = seedGroups.get(group.id);
       return {
         ...group,
+        nameEn: group.nameEn || seedGroup?.nameEn,
+        nameVi: group.nameVi || seedGroup?.nameVi,
+        nameJa: group.nameJa || seedGroup?.nameJa,
+        nameKo: group.nameKo || seedGroup?.nameKo,
+        nameTh: group.nameTh || seedGroup?.nameTh,
+        nameMs: group.nameMs || seedGroup?.nameMs,
         selectionMode: group.selectionMode || seedGroup?.selectionMode || "MULTIPLE",
         isRequired: group.isRequired ?? seedGroup?.isRequired ?? false,
       };
@@ -806,6 +818,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     upsertProductNoteGroup(input) {
       const parsed = productNoteGroupSchema.parse({
         name: input.name.trim(),
+        nameVi: input.nameVi,
+        nameEn: input.nameEn,
+        nameJa: input.nameJa,
+        nameKo: input.nameKo,
+        nameTh: input.nameTh,
+        nameMs: input.nameMs,
         productIds: input.productIds,
         noteOptionIds: input.noteOptionIds,
         selectionMode: input.selectionMode || "MULTIPLE",
@@ -937,6 +955,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             id: existing?.id || rowId || id("group"),
             storeId: draft.store.id,
             name,
+            nameEn: row.name_en || undefined,
+            nameVi: row.name_vi || undefined,
+            nameJa: row.name_ja || undefined,
+            nameKo: row.name_ko || undefined,
+            nameTh: row.name_th || undefined,
+            nameMs: row.name_ms || undefined,
             productIds,
             noteOptionIds,
             selectionMode: row.selection_mode === "single" || row.selection_mode === "SINGLE" || row["選擇模式"] === "單選" ? "SINGLE" : "MULTIPLE",

@@ -122,6 +122,12 @@ export interface ProductNoteGroup {
   id: string;
   storeId: string;
   name: string;
+  nameVi?: string;
+  nameEn?: string;
+  nameJa?: string;
+  nameKo?: string;
+  nameTh?: string;
+  nameMs?: string;
   productIds: string[];
   noteOptionIds: string[];
   selectionMode: "SINGLE" | "MULTIPLE";
