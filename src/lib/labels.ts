@@ -18,7 +18,7 @@ export const statusLabel: Record<OrderStatus, string> = {
   PENDING: "待處理",
   PREPARING: "製作中",
   READY: "可取餐",
-  PAID: "已付款",
+  PAID: "已結帳",
   COMPLETED: "已完成",
   CANCELLED: "已取消",
   VOIDED: "已作廢",

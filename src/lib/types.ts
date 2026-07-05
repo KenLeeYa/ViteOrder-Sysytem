@@ -35,6 +35,10 @@ export interface Category {
   nameZh: string;
   nameVi?: string;
   nameEn?: string;
+  nameJa?: string;
+  nameKo?: string;
+  nameTh?: string;
+  nameMs?: string;
   sortOrder: number;
   isActive: boolean;
 }
@@ -46,6 +50,10 @@ export interface Product {
   nameZh: string;
   nameVi?: string;
   nameEn?: string;
+  nameJa?: string;
+  nameKo?: string;
+  nameTh?: string;
+  nameMs?: string;
   mnemonicCode?: string;
   description?: string;
   price: number;
@@ -58,6 +66,12 @@ export interface ProductNoteOption {
   id: string;
   storeId: string;
   label: string;
+  labelVi?: string;
+  labelEn?: string;
+  labelJa?: string;
+  labelKo?: string;
+  labelTh?: string;
+  labelMs?: string;
   sortOrder: number;
   isActive: boolean;
 }

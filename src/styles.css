@@ -359,6 +359,23 @@ textarea {
   color: #fff;
 }
 
+.danger-icon {
+  color: #a73529;
+}
+
+.compact-field {
+  display: inline-grid;
+  gap: 6px;
+  min-width: 160px;
+  color: #4f574f;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.compact-field select {
+  min-height: 40px;
+}
+
 .wide {
   width: 100%;
 }
@@ -686,6 +703,38 @@ textarea {
   grid-template-columns: 380px minmax(0, 1fr);
 }
 
+.grouped-admin-list {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-list-group {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid #ded7ca;
+  padding-top: 12px;
+}
+
+.admin-list-group:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.admin-list-group h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.admin-list-group h3 span {
+  color: #697169;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
 .admin-list-row {
   width: 100%;
   text-align: left;
@@ -900,6 +949,8 @@ textarea {
   .header-actions,
   .page-header > .segmented,
   .page-header input,
+  .page-header select,
+  .compact-field,
   .page-header .secondary-button {
     width: 100%;
   }

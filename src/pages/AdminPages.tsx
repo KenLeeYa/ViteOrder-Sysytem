@@ -1,4 +1,4 @@
-import { Download, Plus, Save, ToggleLeft, ToggleRight, Upload } from "lucide-react";
+import { Download, Plus, Save, ToggleLeft, ToggleRight, Trash2, Upload } from "lucide-react";
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import { PageHeader } from "../components/PageHeader";
 import { downloadText, noteExportRows, noteGroupExportRows, parseCsv, productExportRows, toCsv } from "../lib/catalogCsv";
@@ -15,12 +15,16 @@ async function readCsvRows(event: ChangeEvent<HTMLInputElement>) {
 }
 
 export function ProductsAdminPage() {
-  const { data, importProductsFromRows, upsertProduct, toggleProduct } = useStore();
+  const { data, deleteProduct, importProductsFromRows, upsertProduct, toggleProduct } = useStore();
   const [editing, setEditing] = useState<Product | null>(null);
   const [categoryId, setCategoryId] = useState(data.categories[0]?.id || "");
   const productImportRef = useRef<HTMLInputElement>(null);
   const categories = data.categories.slice().sort((a, b) => a.sortOrder - b.sortOrder);
   const products = data.products.slice().sort((a, b) => a.sortOrder - b.sortOrder);
+  const productsByCategory = categories.map((category) => ({
+    category,
+    products: products.filter((product) => product.categoryId === category.id),
+  }));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,6 +35,10 @@ export function ProductsAdminPage() {
       nameZh: String(form.get("nameZh")),
       nameVi: String(form.get("nameVi") || ""),
       nameEn: String(form.get("nameEn") || ""),
+      nameJa: String(form.get("nameJa") || ""),
+      nameKo: String(form.get("nameKo") || ""),
+      nameTh: String(form.get("nameTh") || ""),
+      nameMs: String(form.get("nameMs") || ""),
       mnemonicCode: String(form.get("mnemonicCode") || ""),
       description: String(form.get("description") || ""),
       price: Number(form.get("price")),
@@ -49,6 +57,12 @@ export function ProductsAdminPage() {
   async function importProducts(event: ChangeEvent<HTMLInputElement>) {
     const rows = await readCsvRows(event);
     if (rows.length > 0) importProductsFromRows(rows);
+  }
+
+  function removeProduct(product: Product) {
+    if (!window.confirm(`確定刪除「${product.nameZh}」？`)) return;
+    deleteProduct(product.id);
+    if (editing?.id === product.id) setEditing(null);
   }
 
   return (
@@ -75,6 +89,10 @@ export function ProductsAdminPage() {
           <label>中文名稱<input name="nameZh" required defaultValue={editing?.nameZh || ""} /></label>
           <label>越文名稱<input name="nameVi" defaultValue={editing?.nameVi || ""} /></label>
           <label>英文名稱<input name="nameEn" defaultValue={editing?.nameEn || ""} /></label>
+          <label>日文名稱<input name="nameJa" defaultValue={editing?.nameJa || ""} /></label>
+          <label>韓文名稱<input name="nameKo" defaultValue={editing?.nameKo || ""} /></label>
+          <label>泰文名稱<input name="nameTh" defaultValue={editing?.nameTh || ""} /></label>
+          <label>馬來西亞文名稱<input name="nameMs" defaultValue={editing?.nameMs || ""} /></label>
           <label>助記碼<input name="mnemonicCode" placeholder="例如 NBH" defaultValue={editing?.mnemonicCode || ""} /></label>
           <label>價格<input name="price" required type="number" min={0} defaultValue={editing?.price || 0} /></label>
           <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editing?.sortOrder || 0} /></label>
@@ -85,17 +103,28 @@ export function ProductsAdminPage() {
         </form>
         <div className="panel">
           <h2>商品列表</h2>
-          <div className="admin-list">
-            {products.map((product) => (
-              <div className="admin-list-row" key={product.id}>
-                <button className="row-main" onClick={() => setEditing(product)}>
-                  <span>{product.nameZh}<em>{categories.find((category) => category.id === product.categoryId)?.nameZh}</em></span>
-                  <strong>{formatMoney(product.price)}</strong>
-                </button>
-                <button className="icon-button" title="啟用切換" onClick={() => toggleProduct(product.id)}>
-                  {product.isActive ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
-                </button>
-              </div>
+          <div className="grouped-admin-list">
+            {productsByCategory.map(({ category, products: categoryProducts }) => (
+              <section className="admin-list-group" key={category.id}>
+                <h3>{category.nameZh}<span>{categoryProducts.length} 項商品</span></h3>
+                <div className="admin-list">
+                  {categoryProducts.map((product) => (
+                    <div className="admin-list-row" key={product.id}>
+                      <button className="row-main" onClick={() => setEditing(product)}>
+                        <span>{product.nameZh}<em>{product.nameVi || product.nameEn || "尚未設定外文名稱"}</em></span>
+                        <strong>{formatMoney(product.price)}</strong>
+                      </button>
+                      <button className="icon-button" title="啟用切換" onClick={() => toggleProduct(product.id)}>
+                        {product.isActive ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
+                      </button>
+                      <button className="icon-button danger-icon" title="刪除商品" onClick={() => removeProduct(product)}>
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {categoryProducts.length === 0 && <p className="empty-state">此分類尚無商品</p>}
+              </section>
             ))}
           </div>
         </div>
@@ -130,6 +159,12 @@ export function ProductNotesAdminPage() {
     upsertProductNoteOption({
       id: editingNote?.id,
       label: String(form.get("label") || ""),
+      labelVi: String(form.get("labelVi") || ""),
+      labelEn: String(form.get("labelEn") || ""),
+      labelJa: String(form.get("labelJa") || ""),
+      labelKo: String(form.get("labelKo") || ""),
+      labelTh: String(form.get("labelTh") || ""),
+      labelMs: String(form.get("labelMs") || ""),
       sortOrder: Number(form.get("sortOrder") || 0),
       isActive: form.get("isActive") === "on",
     });
@@ -200,6 +235,12 @@ export function ProductNotesAdminPage() {
         <form className="panel form-grid" key={editingNote?.id || "new-product-note"} onSubmit={submitNote}>
           <h2>{editingNote ? "編輯單一註記" : "新增單一註記"}</h2>
           <label>註記內容<input name="label" required placeholder="例如 加辣、不要生菜" defaultValue={editingNote?.label || ""} /></label>
+          <label>越文註記<input name="labelVi" defaultValue={editingNote?.labelVi || ""} /></label>
+          <label>英文註記<input name="labelEn" defaultValue={editingNote?.labelEn || ""} /></label>
+          <label>日文註記<input name="labelJa" defaultValue={editingNote?.labelJa || ""} /></label>
+          <label>韓文註記<input name="labelKo" defaultValue={editingNote?.labelKo || ""} /></label>
+          <label>泰文註記<input name="labelTh" defaultValue={editingNote?.labelTh || ""} /></label>
+          <label>馬來西亞文註記<input name="labelMs" defaultValue={editingNote?.labelMs || ""} /></label>
           <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editingNote?.sortOrder || 0} /></label>
           <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={editingNote?.isActive ?? true} /> 啟用</label>
           <button className="primary-button" type="submit"><Save size={17} />儲存註記</button>
@@ -278,8 +319,9 @@ export function ProductNotesAdminPage() {
 }
 
 export function CategoriesAdminPage() {
-  const { data, upsertCategory, toggleCategory } = useStore();
+  const { data, deleteCategory, upsertCategory, toggleCategory } = useStore();
   const [editing, setEditing] = useState<Category | null>(null);
+  const [deleteError, setDeleteError] = useState("");
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -289,11 +331,27 @@ export function CategoriesAdminPage() {
       nameZh: String(form.get("nameZh")),
       nameVi: String(form.get("nameVi") || ""),
       nameEn: String(form.get("nameEn") || ""),
+      nameJa: String(form.get("nameJa") || ""),
+      nameKo: String(form.get("nameKo") || ""),
+      nameTh: String(form.get("nameTh") || ""),
+      nameMs: String(form.get("nameMs") || ""),
       sortOrder: Number(form.get("sortOrder") || 0),
       isActive: form.get("isActive") === "on",
     });
     setEditing(null);
+    setDeleteError("");
     event.currentTarget.reset();
+  }
+
+  function removeCategory(category: Category) {
+    setDeleteError("");
+    if (!window.confirm(`確定刪除分類「${category.nameZh}」？`)) return;
+    const deleted = deleteCategory(category.id);
+    if (!deleted) {
+      setDeleteError("此分類仍有商品，請先移動或刪除該分類下的商品。");
+      return;
+    }
+    if (editing?.id === category.id) setEditing(null);
   }
 
   return (
@@ -305,12 +363,17 @@ export function CategoriesAdminPage() {
           <label>中文名稱<input name="nameZh" required defaultValue={editing?.nameZh || ""} /></label>
           <label>越文名稱<input name="nameVi" defaultValue={editing?.nameVi || ""} /></label>
           <label>英文名稱<input name="nameEn" defaultValue={editing?.nameEn || ""} /></label>
+          <label>日文名稱<input name="nameJa" defaultValue={editing?.nameJa || ""} /></label>
+          <label>韓文名稱<input name="nameKo" defaultValue={editing?.nameKo || ""} /></label>
+          <label>泰文名稱<input name="nameTh" defaultValue={editing?.nameTh || ""} /></label>
+          <label>馬來西亞文名稱<input name="nameMs" defaultValue={editing?.nameMs || ""} /></label>
           <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editing?.sortOrder || 0} /></label>
           <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={editing?.isActive ?? true} /> 啟用</label>
           <button className="primary-button" type="submit"><Save size={17} />儲存分類</button>
         </form>
         <div className="panel">
           <h2>分類列表</h2>
+          {deleteError && <p className="form-error">{deleteError}</p>}
           <div className="admin-list">
             {data.categories.slice().sort((a, b) => a.sortOrder - b.sortOrder).map((category) => (
               <div className="admin-list-row" key={category.id}>
@@ -320,6 +383,9 @@ export function CategoriesAdminPage() {
                 </button>
                 <button className="icon-button" title="啟用切換" onClick={() => toggleCategory(category.id)}>
                   {category.isActive ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
+                </button>
+                <button className="icon-button danger-icon" title="刪除分類" onClick={() => removeCategory(category)}>
+                  <Trash2 size={18} />
                 </button>
               </div>
             ))}

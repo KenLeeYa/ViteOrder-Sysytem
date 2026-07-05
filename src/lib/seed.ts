@@ -48,9 +48,9 @@ const products: Product[] = [
 ];
 
 const productNoteOptions: ProductNoteOption[] = [
-  { id: "note-original", storeId: STORE_ID, label: "原味", sortOrder: 1, isActive: true },
-  { id: "note-sour-spicy", storeId: STORE_ID, label: "酸辣", sortOrder: 2, isActive: true },
-  { id: "note-special-laksa", storeId: STORE_ID, label: "特製叻沙", sortOrder: 3, isActive: true },
+  { id: "note-original", storeId: STORE_ID, label: "原味", labelEn: "Original", labelVi: "Nguyên vị", labelJa: "オリジナル", labelKo: "기본", labelTh: "รสดั้งเดิม", labelMs: "Asli", sortOrder: 1, isActive: true },
+  { id: "note-sour-spicy", storeId: STORE_ID, label: "酸辣", labelEn: "Sour & Spicy", labelVi: "Chua cay", labelJa: "酸辣", labelKo: "새콤매콤", labelTh: "เปรี้ยวเผ็ด", labelMs: "Masam pedas", sortOrder: 2, isActive: true },
+  { id: "note-special-laksa", storeId: STORE_ID, label: "特製叻沙", labelEn: "Special Laksa", labelVi: "Laksa đặc biệt", labelJa: "特製ラクサ", labelKo: "스페셜 락사", labelTh: "ลักซาพิเศษ", labelMs: "Laksa istimewa", sortOrder: 3, isActive: true },
 ];
 
 const productNoteGroups: ProductNoteGroup[] = [

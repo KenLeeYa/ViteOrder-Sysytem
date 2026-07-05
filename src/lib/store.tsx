@@ -15,6 +15,10 @@ const productSchema = z.object({
   nameZh: z.string().min(1),
   nameVi: z.string().optional(),
   nameEn: z.string().optional(),
+  nameJa: z.string().optional(),
+  nameKo: z.string().optional(),
+  nameTh: z.string().optional(),
+  nameMs: z.string().optional(),
   mnemonicCode: z.string().optional(),
   description: z.string().optional(),
   price: z.coerce.number().int().min(0),
@@ -27,12 +31,22 @@ const categorySchema = z.object({
   nameZh: z.string().min(1),
   nameVi: z.string().optional(),
   nameEn: z.string().optional(),
+  nameJa: z.string().optional(),
+  nameKo: z.string().optional(),
+  nameTh: z.string().optional(),
+  nameMs: z.string().optional(),
   sortOrder: z.coerce.number().int().min(0),
   isActive: z.boolean(),
 });
 
 const productNoteOptionSchema = z.object({
   label: z.string().min(1),
+  labelVi: z.string().optional(),
+  labelEn: z.string().optional(),
+  labelJa: z.string().optional(),
+  labelKo: z.string().optional(),
+  labelTh: z.string().optional(),
+  labelMs: z.string().optional(),
   sortOrder: z.coerce.number().int().min(0),
   isActive: z.boolean(),
 });
@@ -72,6 +86,7 @@ interface StoreContextValue {
   checkoutOrder(orderId: string, input: { discountAmount: number; paymentMethod: PaymentMethod; receivedAmount?: number; referenceNo?: string; note?: string }): void;
   upsertProduct(input: Partial<Product> & Pick<Product, "categoryId" | "nameZh" | "price">): void;
   toggleProduct(productId: string): void;
+  deleteProduct(productId: string): void;
   upsertProductNoteOption(input: Partial<ProductNoteOption> & Pick<ProductNoteOption, "label">): void;
   toggleProductNoteOption(noteOptionId: string): void;
   upsertProductNoteGroup(input: Partial<ProductNoteGroup> & Pick<ProductNoteGroup, "name" | "productIds" | "noteOptionIds">): void;
@@ -81,6 +96,7 @@ interface StoreContextValue {
   importNoteGroupsFromRows(rows: CsvRow[]): void;
   upsertCategory(input: Partial<Category> & Pick<Category, "nameZh">): void;
   toggleCategory(categoryId: string): void;
+  deleteCategory(categoryId: string): boolean;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -92,7 +108,7 @@ function readInitialData() {
   if (!raw) return createSeedData();
   try {
     const parsed = JSON.parse(raw) as AppData;
-    return mergeSeedCatalog(migrateData(parsed));
+    return enrichCatalogTranslations(mergeSeedCatalog(migrateData(parsed)));
   } catch {
     return createSeedData();
   }
@@ -163,6 +179,26 @@ function mergeSeedCatalog(data: AppData) {
     products: upsertById((data.products || []).filter((product) => !legacyProductIds.has(product.id)), seed.products),
     productNoteOptions: upsertById((data.productNoteOptions || []).filter((note) => !legacyNoteIds.has(note.id)), seed.productNoteOptions),
     productNoteGroups: upsertById((data.productNoteGroups || []).filter((group) => !legacyGroupIds.has(group.id)), seed.productNoteGroups),
+  };
+}
+
+function enrichCatalogTranslations(data: AppData) {
+  const seedNotes = new Map(createSeedData().productNoteOptions.map((note) => [note.id, note]));
+  return {
+    ...data,
+    productNoteOptions: (data.productNoteOptions || []).map((note) => {
+      const seedNote = seedNotes.get(note.id);
+      if (!seedNote) return note;
+      return {
+        ...note,
+        labelEn: note.labelEn || seedNote.labelEn,
+        labelVi: note.labelVi || seedNote.labelVi,
+        labelJa: note.labelJa || seedNote.labelJa,
+        labelKo: note.labelKo || seedNote.labelKo,
+        labelTh: note.labelTh || seedNote.labelTh,
+        labelMs: note.labelMs || seedNote.labelMs,
+      };
+    }),
   };
 }
 
@@ -321,6 +357,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         nameZh: input.nameZh,
         nameVi: input.nameVi,
         nameEn: input.nameEn,
+        nameJa: input.nameJa,
+        nameKo: input.nameKo,
+        nameTh: input.nameTh,
+        nameMs: input.nameMs,
         mnemonicCode: input.mnemonicCode?.trim().toUpperCase(),
         description: input.description,
         price: input.price,
@@ -343,9 +383,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         audit(draft, currentUser, "TOGGLE_PRODUCT", "Product", product.id);
       });
     },
+    deleteProduct(productId) {
+      mutate((draft) => {
+        const product = draft.products.find((candidate) => candidate.id === productId);
+        draft.products = draft.products.filter((candidate) => candidate.id !== productId);
+        draft.productNoteGroups = (draft.productNoteGroups || [])
+          .map((group) => ({ ...group, productIds: group.productIds.filter((id) => id !== productId) }))
+          .filter((group) => group.productIds.length > 0);
+        audit(draft, currentUser, "DELETE_PRODUCT", "Product", product?.id || productId);
+      });
+    },
     upsertProductNoteOption(input) {
       const parsed = productNoteOptionSchema.parse({
         label: input.label.trim(),
+        labelVi: input.labelVi,
+        labelEn: input.labelEn,
+        labelJa: input.labelJa,
+        labelKo: input.labelKo,
+        labelTh: input.labelTh,
+        labelMs: input.labelMs,
         sortOrder: input.sortOrder ?? 0,
         isActive: input.isActive ?? true,
       });
@@ -396,6 +452,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               nameZh: categoryName,
               nameEn: row.category_name_en || undefined,
               nameVi: row.category_name_vi || undefined,
+              nameJa: row.category_name_ja || undefined,
+              nameKo: row.category_name_ko || undefined,
+              nameTh: row.category_name_th || undefined,
+              nameMs: row.category_name_ms || undefined,
               sortOrder: draft.categories.length + 1,
               isActive: true,
             };
@@ -403,6 +463,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           } else {
             category.nameEn = row.category_name_en || category.nameEn;
             category.nameVi = row.category_name_vi || category.nameVi;
+            category.nameJa = row.category_name_ja || category.nameJa;
+            category.nameKo = row.category_name_ko || category.nameKo;
+            category.nameTh = row.category_name_th || category.nameTh;
+            category.nameMs = row.category_name_ms || category.nameMs;
           }
           const existing = draft.products.find((product) => product.id === row.id || product.nameZh === nameZh);
           const product: Product = {
@@ -412,6 +476,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             nameZh,
             nameEn: row.name_en || row["英文名稱"] || undefined,
             nameVi: row.name_vi || row["越文名稱"] || undefined,
+            nameJa: row.name_ja || undefined,
+            nameKo: row.name_ko || undefined,
+            nameTh: row.name_th || undefined,
+            nameMs: row.name_ms || undefined,
             description: row.description || row["備註"] || undefined,
             imageUrl: row.image_url || undefined,
             mnemonicCode: row.mnemonic_code || undefined,
@@ -435,6 +503,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             id: existing?.id || row.id || id("note"),
             storeId: draft.store.id,
             label,
+            labelEn: row.label_en || undefined,
+            labelVi: row.label_vi || undefined,
+            labelJa: row.label_ja || undefined,
+            labelKo: row.label_ko || undefined,
+            labelTh: row.label_th || undefined,
+            labelMs: row.label_ms || undefined,
             sortOrder: Number(row.sort_order || index + 1),
             isActive: asBoolean(row.is_active, true),
           };
@@ -486,6 +560,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         nameZh: input.nameZh,
         nameVi: input.nameVi,
         nameEn: input.nameEn,
+        nameJa: input.nameJa,
+        nameKo: input.nameKo,
+        nameTh: input.nameTh,
+        nameMs: input.nameMs,
         sortOrder: input.sortOrder ?? 0,
         isActive: input.isActive ?? true,
       });
@@ -503,6 +581,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         category.isActive = !category.isActive;
         audit(draft, currentUser, "TOGGLE_CATEGORY", "Category", category.id);
       });
+    },
+    deleteCategory(categoryId) {
+      let deleted = false;
+      mutate((draft) => {
+        if (draft.products.some((product) => product.categoryId === categoryId)) return;
+        const category = draft.categories.find((candidate) => candidate.id === categoryId);
+        draft.categories = draft.categories.filter((candidate) => candidate.id !== categoryId);
+        deleted = true;
+        audit(draft, currentUser, "DELETE_CATEGORY", "Category", category?.id || categoryId);
+      });
+      return deleted;
     },
   };
 

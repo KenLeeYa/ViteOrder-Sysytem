@@ -48,10 +48,14 @@ ChangeMe123!
 
 - 登入與角色導覽
 - 商品與分類管理
+- 商品與分類刪除管理
+- 商品列表依分類群組化顯示
 - 商品 CSV 匯入/匯出
 - 註記與註記群組 CSV 匯入/匯出
 - 員工 POS 下單
+- 員工 POS 中文/越文切換
 - 顧客 QR 菜單 `/menu`
+- 顧客 QR 菜單中文、英文、越文、日文、韓文、泰文、馬來西亞文切換
 - 訂單狀態、取消與結帳
 - 廚房看板
 - 每日營收儀表板
@@ -64,13 +68,13 @@ ChangeMe123!
 後台「商品管理」可匯出 `vietorder-products.csv`，欄位包含：
 
 ```text
-id, category_name_zh, category_name_en, category_name_vi, name_zh, name_en, name_vi, price, description, image_url, sort_order, is_active
+id, category_name_zh, category_name_en, category_name_vi, category_name_ja, category_name_ko, category_name_th, category_name_ms, name_zh, name_en, name_vi, name_ja, name_ko, name_th, name_ms, price, description, image_url, sort_order, is_active
 ```
 
 後台「註記管理」可分別匯出單一註記與註記群組：
 
 ```text
-單一註記：id, label, sort_order, is_active
+單一註記：id, label, label_en, label_vi, label_ja, label_ko, label_th, label_ms, sort_order, is_active
 註記群組：id, name, product_names, note_labels, sort_order, is_active
 ```
 
