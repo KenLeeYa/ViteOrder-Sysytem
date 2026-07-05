@@ -104,8 +104,10 @@ interface StoreContextValue {
   toggleProduct(productId: string): void;
   deleteProduct(productId: string): void;
   upsertProductNoteOption(input: Partial<ProductNoteOption> & Pick<ProductNoteOption, "label">): void;
+  deleteProductNoteOption(noteOptionId: string): void;
   toggleProductNoteOption(noteOptionId: string): void;
   upsertProductNoteGroup(input: Partial<ProductNoteGroup> & Pick<ProductNoteGroup, "name" | "productIds" | "noteOptionIds">): void;
+  deleteProductNoteGroup(noteGroupId: string): void;
   toggleProductNoteGroup(noteGroupId: string): void;
   importProductsFromRows(rows: CsvRow[]): void;
   importNotesFromRows(rows: CsvRow[]): void;
@@ -790,6 +792,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         audit(draft, currentUser, existing ? "UPDATE_PRODUCT_NOTE" : "CREATE_PRODUCT_NOTE", "ProductNoteOption", existing?.id);
       });
     },
+    deleteProductNoteOption(noteOptionId) {
+      mutate((draft) => {
+        const note = (draft.productNoteOptions || []).find((candidate) => candidate.id === noteOptionId);
+        draft.productNoteOptions = (draft.productNoteOptions || []).filter((candidate) => candidate.id !== noteOptionId);
+        draft.productNoteGroups = (draft.productNoteGroups || []).map((group) => ({
+          ...group,
+          noteOptionIds: group.noteOptionIds.filter((id) => id !== noteOptionId),
+        }));
+        audit(draft, currentUser, "DELETE_PRODUCT_NOTE", "ProductNoteOption", note?.id || noteOptionId);
+      });
+    },
     upsertProductNoteGroup(input) {
       const parsed = productNoteGroupSchema.parse({
         name: input.name.trim(),
@@ -806,6 +819,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (existing) Object.assign(existing, parsed);
         else draft.productNoteGroups.push({ id: id("group"), storeId: draft.store.id, ...parsed });
         audit(draft, currentUser, existing ? "UPDATE_PRODUCT_NOTE_GROUP" : "CREATE_PRODUCT_NOTE_GROUP", "ProductNoteGroup", existing?.id);
+      });
+    },
+    deleteProductNoteGroup(noteGroupId) {
+      mutate((draft) => {
+        const group = (draft.productNoteGroups || []).find((candidate) => candidate.id === noteGroupId);
+        draft.productNoteGroups = (draft.productNoteGroups || []).filter((candidate) => candidate.id !== noteGroupId);
+        audit(draft, currentUser, "DELETE_PRODUCT_NOTE_GROUP", "ProductNoteGroup", group?.id || noteGroupId);
       });
     },
     toggleProductNoteGroup(noteGroupId) {

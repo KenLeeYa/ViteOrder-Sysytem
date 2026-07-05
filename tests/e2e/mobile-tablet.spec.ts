@@ -278,4 +278,27 @@ test.describe("mobile and tablet core flows", () => {
     await page.getByTestId("note-group-import-input").setInputFiles(groupCsv);
     await expect(page.getByText("測試群組無ID").first()).toBeVisible();
   });
+
+  test("note options and groups can be deleted", async ({ page }) => {
+    await loginAsOwner(page);
+    await page.goto("/admin/product-notes");
+
+    const deleteNoteCsv = join(tmpdir(), `vietorder-note-delete-${Date.now()}.csv`);
+    const deleteGroupCsv = join(tmpdir(), `vietorder-note-group-delete-${Date.now()}.csv`);
+    writeFileSync(deleteNoteCsv, "\ufefflabel,price_delta\nE2E Delete Note,1\n", "utf8");
+    writeFileSync(deleteGroupCsv, "\ufeffname,product_ids,note_labels\nE2E Delete Group,prod-beef-pho,E2E Delete Note\n", "utf8");
+    await page.getByTestId("note-import-input").setInputFiles(deleteNoteCsv);
+    await page.getByTestId("note-group-import-input").setInputFiles(deleteGroupCsv);
+    await expect(page.getByText("E2E Delete Group").first()).toBeVisible();
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator(".note-tree-group").filter({ hasText: "E2E Delete Group" }).getByTitle("刪除群組").click();
+    await expect(page.getByText("E2E Delete Group")).toHaveCount(0);
+    await expect(page.getByText("E2E Delete Note").first()).toBeVisible();
+
+    await page.locator(".note-option-choice").filter({ hasText: "E2E Delete Note" }).locator(".note-edit-link").click();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByTestId("delete-note-option-button").click();
+    await expect(page.getByText("E2E Delete Note")).toHaveCount(0);
+  });
 });

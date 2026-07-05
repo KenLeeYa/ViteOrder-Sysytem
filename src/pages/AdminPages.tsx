@@ -192,7 +192,7 @@ export function ProductsAdminPage() {
 }
 
 export function ProductNotesAdminPage() {
-  const { data, importNoteGroupsFromRows, importNotesFromRows, toggleProductNoteGroup, toggleProductNoteOption, upsertProductNoteGroup, upsertProductNoteOption } = useStore();
+  const { data, deleteProductNoteGroup, deleteProductNoteOption, importNoteGroupsFromRows, importNotesFromRows, toggleProductNoteGroup, toggleProductNoteOption, upsertProductNoteGroup, upsertProductNoteOption } = useStore();
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set(data.productNoteGroups.map((group) => group.id)));
@@ -267,6 +267,23 @@ export function ProductNotesAdminPage() {
     });
   }
 
+  function removeNote(noteId: string) {
+    if (!window.confirm("確定刪除此單一註記？此註記會同步從所有註記群組移除。")) return;
+    deleteProductNoteOption(noteId);
+    setEditingNoteId(null);
+  }
+
+  function removeGroup(groupId: string) {
+    if (!window.confirm("確定刪除此註記群組？單一註記品項會保留。")) return;
+    deleteProductNoteGroup(groupId);
+    setEditingGroupId(null);
+    setExpandedGroups((current) => {
+      const next = new Set(current);
+      next.delete(groupId);
+      return next;
+    });
+  }
+
   return (
     <section>
       <PageHeader title="註記管理" eyebrow="Product Notes">
@@ -292,6 +309,7 @@ export function ProductNotesAdminPage() {
           <label>排序<input name="sortOrder" type="number" min={0} defaultValue={editingNote?.sortOrder || 0} /></label>
           <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={editingNote?.isActive ?? true} />啟用</label>
           <button className="primary-button" type="submit"><Save size={17} />儲存註記</button>
+          {editingNote && <button className="danger-button" data-testid="delete-note-option-button" type="button" onClick={() => removeNote(editingNote.id)}><Trash2 size={17} />刪除註記</button>}
         </form>
         <form className="panel form-grid" key={editingGroup?.id || "new-group"} onSubmit={submitGroup}>
           <h2>{editingGroup ? "編輯註記群組" : "新增註記群組"}</h2>
@@ -328,6 +346,7 @@ export function ProductNotesAdminPage() {
           </fieldset>
           <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={editingGroup?.isActive ?? true} />啟用</label>
           <button className="primary-button" type="submit"><Save size={17} />儲存群組</button>
+          {editingGroup && <button className="danger-button" data-testid="delete-note-group-button" type="button" onClick={() => removeGroup(editingGroup.id)}><Trash2 size={17} />刪除群組</button>}
         </form>
       </div>
       <div className="panel">
@@ -343,6 +362,7 @@ export function ProductNotesAdminPage() {
                 </button>
                 <button className="secondary-button" type="button" onClick={() => setEditingGroupId(group.id)}>編輯群組</button>
                 <button className="icon-button" title="啟用切換" onClick={() => toggleProductNoteGroup(group.id)}>{group.isActive ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}</button>
+                <button className="icon-button danger-icon" title="刪除群組" onClick={() => removeGroup(group.id)}><Trash2 size={18} /></button>
               </div>
               {expandedGroups.has(group.id) && (
                 <div className="note-tree-options">
@@ -353,6 +373,7 @@ export function ProductNotesAdminPage() {
                         <strong>{formatMoney(note!.priceDelta || 0)}</strong>
                       </button>
                       <button className="icon-button" title="啟用切換" onClick={() => toggleProductNoteOption(note!.id)}>{note!.isActive ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}</button>
+                      <button className="icon-button danger-icon" title="刪除註記" onClick={() => removeNote(note!.id)}><Trash2 size={18} /></button>
                     </div>
                   ))}
                 </div>
