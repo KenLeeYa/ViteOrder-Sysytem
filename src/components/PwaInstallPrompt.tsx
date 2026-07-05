@@ -1,5 +1,6 @@
 import { Download, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isIosSafariLike, shouldShowInstallPrompt } from "../lib/pwa";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -19,12 +20,18 @@ function isMobileLike() {
 export function PwaInstallPrompt() {
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [visible, setVisible] = useState(false);
+  const [isIos, setIsIos] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined" || isStandaloneDisplay() || localStorage.getItem(dismissedKey) === "true") return;
+    setIsIos(isIosSafariLike(window.navigator.userAgent));
 
     const showFallback = window.setTimeout(() => {
-      if (isMobileLike()) setVisible(true);
+      if (shouldShowInstallPrompt({
+        dismissed: localStorage.getItem(dismissedKey) === "true",
+        standalone: isStandaloneDisplay(),
+        mobileLike: isMobileLike(),
+      })) setVisible(true);
     }, 1400);
 
     const onBeforeInstallPrompt = (event: Event) => {
@@ -71,11 +78,11 @@ export function PwaInstallPrompt() {
     <aside className="pwa-install-prompt" aria-label="VietOrder App">
       <div>
         <strong>安裝 VietOrder</strong>
-        <span>手機與平板可用 App 模式開啟</span>
+        <span>{isIos && !installEvent ? "請點選分享按鈕，再選擇加入主畫面。" : "手機與平板可用 App 模式開啟"}</span>
       </div>
       <button className="primary-button" type="button" onClick={install}>
         <Download size={17} />
-        安裝
+        {installEvent ? "安裝" : "知道了"}
       </button>
       <button className="icon-button" type="button" onClick={dismiss} title="關閉">
         <X size={18} />

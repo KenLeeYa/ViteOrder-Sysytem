@@ -8,6 +8,11 @@ Stage 1 turns VietOrder into an installable mobile web app while preserving the 
 
 - `public/manifest.webmanifest`
   - Standalone display mode.
+  - App name: `VietOrder POS`.
+  - Start URL: `/pos`.
+  - Theme color: `#111827`.
+  - Background color: `#ffffff`.
+  - Orientation: `portrait-primary`; kitchen layout remains responsive for tablet landscape.
   - Android and desktop PNG icons.
   - Maskable icon.
   - App categories.
@@ -25,7 +30,9 @@ Stage 1 turns VietOrder into an installable mobile web app while preserving the 
 - `src/components/PwaInstallPrompt.tsx`
   - Staff-facing install prompt.
   - Uses `beforeinstallprompt` when supported.
-  - Falls back to a dismissible mobile prompt.
+  - Falls back to iOS Safari manual home-screen instructions.
+- `src/components/MobileBottomNav.tsx`
+  - Staff mobile navigation for POS, orders, kitchen, and dashboard routes based on role permissions.
 - `src/styles.css`
   - Dynamic viewport height.
   - Safe-area aware content spacing.

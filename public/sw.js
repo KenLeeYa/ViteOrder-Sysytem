@@ -1,6 +1,7 @@
 const CACHE_NAME = "vietorder-shell-v2";
 const APP_SHELL = [
   "/",
+  "/pos",
   "/offline.html",
   "/manifest.webmanifest",
   "/app-icon.svg",

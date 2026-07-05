@@ -86,6 +86,16 @@ Status: Planned after Stage 2 APIs exist.
 - Sync when network returns.
 - Resolve conflicts for order status and checkout operations.
 
+### Stage 6: Documentation and Issue Tracking
+
+Status: Included in the planning PR.
+
+- `docs/PWA_IMPLEMENTATION_PLAN.md`
+- `docs/API_MIGRATION_PLAN.md`
+- `docs/REALTIME_SYNC_PLAN.md`
+- `docs/CAPACITOR_APP_PLAN.md`
+- `docs/OFFLINE_ORDER_QUEUE_PLAN.md`
+
 ## Key Decisions
 
 - Use PWA first to validate mobile ergonomics without app store friction.

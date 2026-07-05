@@ -58,8 +58,9 @@ Add two adapters behind the same interface:
 
 Selection:
 
-- `VITE_DATA_MODE=demo`
+- `VITE_DATA_MODE=local`
 - `VITE_DATA_MODE=api`
+- `VITE_API_BASE_URL=https://pos.example.com`
 
 ### Step 3: Schema Conversion
 

@@ -1,14 +1,14 @@
 {
-  "name": "VietOrder Web POS",
+  "name": "VietOrder POS",
   "short_name": "VietOrder",
   "description": "Mobile-first restaurant POS for staff, kitchen, and customer QR ordering.",
-  "start_url": "/",
+  "start_url": "/pos",
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "browser"],
-  "background_color": "#f5f4ef",
-  "theme_color": "#19251f",
-  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#111827",
+  "orientation": "portrait-primary",
   "categories": ["business", "food", "productivity"],
   "icons": [
     {
