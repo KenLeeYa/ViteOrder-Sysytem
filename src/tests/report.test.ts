@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDailyReportCsv } from "../lib/csv";
+import { buildDailyReportCsv, buildProductSalesCsv } from "../lib/csv";
 import { dailyReport } from "../lib/report";
 import { createSeedData } from "../lib/seed";
 import type { Order, Payment } from "../lib/types";
@@ -88,5 +88,16 @@ describe("daily report", () => {
     const csv = buildDailyReportCsv(data, "2026-07-04");
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     expect(csv).toContain("summary,net_sales,400");
+  });
+
+  it("exports product sales statistics for the selected range", () => {
+    const data = createSeedData();
+    data.orders = [paidOrder()];
+    const csv = buildProductSalesCsv(data, "2026-07-04");
+
+    expect(csv.charCodeAt(0)).toBe(0xfeff);
+    expect(csv).toContain("category_group");
+    expect(csv).toContain("product,1,1,prod-beef-pho");
+    expect(csv).toContain("牛肉河粉");
   });
 });

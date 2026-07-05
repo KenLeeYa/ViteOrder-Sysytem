@@ -130,8 +130,8 @@ export function ProductsAdminPage() {
           <Plus size={17} />新增
         </button>
       </PageHeader>
-      <div className="admin-grid">
-        <form className="panel form-grid" key={editing?.id || "new-product"} onSubmit={submit}>
+      <div className="admin-grid product-admin-layout">
+        <form className="panel form-grid product-editor-panel" key={editing?.id || "new-product"} onSubmit={submit}>
           <h2>{editing ? "編輯商品" : "新增商品"}</h2>
           <label>分類<select name="categoryId" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>{categories.map((category) => <option key={category.id} value={category.id}>{category.nameZh}</option>)}</select></label>
           <label>中文名稱<input name="nameZh" required defaultValue={editing?.nameZh || ""} /></label>
@@ -155,7 +155,7 @@ export function ProductsAdminPage() {
           <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={editing?.isActive ?? true} />啟用</label>
           <button className="primary-button" type="submit"><Save size={17} />儲存商品</button>
         </form>
-        <div className="panel">
+        <div className="panel product-list-panel">
           <h2>商品列表</h2>
           <div className="grouped-admin-list">
             {productsByCategory.map(({ category, products: categoryProducts }) => (

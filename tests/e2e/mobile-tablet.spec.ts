@@ -92,4 +92,16 @@ test.describe("mobile and tablet core flows", () => {
     await expect(page.getByRole("button", { name: /LINE Pay/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /街口支付/ })).toBeVisible();
   });
+
+  test("product admin list stays readable and product report can export", async ({ page }) => {
+    await loginAsOwner(page);
+
+    await page.goto("/admin/products");
+    await expect(page.locator(".product-admin-row").first()).toBeVisible();
+    const productNameWidth = await page.locator(".product-admin-row .row-main span").first().evaluate((element) => element.getBoundingClientRect().width);
+    expect(productNameWidth).toBeGreaterThan(120);
+
+    await page.goto("/reports/products");
+    await expect(page.getByRole("button", { name: "CSV" })).toBeVisible();
+  });
 });

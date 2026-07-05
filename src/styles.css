@@ -714,6 +714,23 @@ textarea {
 
 .admin-grid {
   grid-template-columns: 380px minmax(0, 1fr);
+  align-items: start;
+}
+
+.product-admin-layout {
+  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+}
+
+.product-editor-panel {
+  align-self: start;
+  position: sticky;
+  top: 18px;
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+}
+
+.product-list-panel {
+  min-width: 0;
 }
 
 .grouped-admin-list {
@@ -793,8 +810,10 @@ textarea {
 
 .product-admin-row {
   display: grid;
-  grid-template-columns: 62px minmax(0, 1fr) 40px 40px;
+  grid-template-columns: 62px minmax(220px, 1fr) auto auto;
   align-items: center;
+  gap: 10px;
+  min-height: 72px;
 }
 
 .product-admin-row img {
@@ -802,6 +821,27 @@ textarea {
   height: 48px;
   border-radius: 7px;
   object-fit: cover;
+}
+
+.product-admin-row .row-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+}
+
+.product-admin-row .row-main span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.product-admin-row .row-main em {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.product-admin-row .row-main strong {
+  white-space: nowrap;
 }
 
 .note-tree {
@@ -1157,9 +1197,31 @@ textarea {
 
   .order-topline,
   .row,
-  .admin-list-row,
   .menu-item {
     align-items: flex-start;
+  }
+
+  .product-admin-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .product-editor-panel {
+    position: static;
+    max-height: none;
+  }
+
+  .product-admin-row {
+    grid-template-columns: 54px minmax(0, 1fr) 38px 38px;
+    align-items: center;
+  }
+
+  .product-admin-row .row-main {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .product-admin-row .row-main strong {
+    justify-self: start;
   }
 
   .order-actions {

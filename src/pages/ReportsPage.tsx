@@ -2,7 +2,7 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { MetricCard } from "../components/MetricCard";
 import { PageHeader } from "../components/PageHeader";
-import { buildDailyReportCsv, downloadCsv } from "../lib/csv";
+import { buildDailyReportCsv, buildProductSalesCsv, downloadCsv } from "../lib/csv";
 import { resolveReportRange, todayInputValue, type ReportPeriod } from "../lib/dates";
 import { paymentLabel } from "../lib/labels";
 import { formatMoney } from "../lib/money";
@@ -125,6 +125,10 @@ export function ProductReportPage() {
     <section>
       <PageHeader title="銷售統計" eyebrow="Sales Statistics">
         <RangeControls period={period} setPeriod={setPeriod} anchor={anchor} setAnchor={setAnchor} customStart={customStart} setCustomStart={setCustomStart} customEnd={customEnd} setCustomEnd={setCustomEnd} />
+        <button className="secondary-button" onClick={() => downloadCsv(`vietorder-product-sales-${range.start}-${range.end}.csv`, buildProductSalesCsv(data, range.start, range.end))}>
+          <Download size={17} />
+          CSV
+        </button>
       </PageHeader>
       <p className="range-caption">統計區間：{range.start === range.end ? range.start : `${range.start} ~ ${range.end}`}</p>
       <div className="panel">
