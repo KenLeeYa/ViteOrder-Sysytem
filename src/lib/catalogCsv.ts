@@ -119,6 +119,7 @@ export function noteExportRows(notes: ProductNoteOption[]): CsvRow[] {
     label_ko: note.labelKo || "",
     label_th: note.labelTh || "",
     label_ms: note.labelMs || "",
+    price_delta: String(note.priceDelta || 0),
     sort_order: String(note.sortOrder),
     is_active: note.isActive ? "true" : "false",
   }));

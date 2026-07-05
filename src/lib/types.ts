@@ -32,7 +32,7 @@ export interface Branch {
   isActive: boolean;
 }
 
-export type IntegrationPlatform = "MC_PRINT3" | "FOODPANDA" | "UBEREATS";
+export type IntegrationPlatform = "MC_PRINT3" | "FOODPANDA" | "UBEREATS" | "LINE_PAY" | "JKO_PAY";
 
 export interface IntegrationSetting {
   platform: IntegrationPlatform;

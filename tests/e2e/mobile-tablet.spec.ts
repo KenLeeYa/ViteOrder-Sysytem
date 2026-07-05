@@ -45,13 +45,17 @@ test.describe("mobile and tablet core flows", () => {
     await expect(page.locator(".data-table").first()).toBeVisible();
 
     await page.goto("/admin/product-notes");
-    await expect(page.getByRole("heading", { name: "單一註記", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "註記群組", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "新增單一註記", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "新增註記群組", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "註記群組結構", exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "登出" }).click();
+    await expect(page).toHaveURL(/\/login$/);
   });
 
   test("public QR menu submits an unpaid kitchen order", async ({ page }) => {
     await page.goto("/menu");
-    await page.locator(".menu-item .icon-button").first().click();
+    await page.locator(".menu-item").first().click();
     await expect(page.locator(".public-cart .cart-line")).toHaveCount(1);
     await page.locator(".public-cart .quick-notes button").first().click();
     await page.locator(".public-cart .primary-button").click();

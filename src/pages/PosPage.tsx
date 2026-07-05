@@ -5,7 +5,7 @@ import { PageHeader } from "../components/PageHeader";
 import { categoryName, noteLabel, orderTypeI18n, posLanguages, posText, productName, type PosLanguage } from "../lib/i18n";
 import { formatMoney, itemSubtotal } from "../lib/money";
 import { useStore } from "../lib/store";
-import type { OrderType, ProductNoteGroup } from "../lib/types";
+import type { OrderType, ProductNoteGroup, ProductNoteOption } from "../lib/types";
 
 type CartLine = { productId: string; quantity: number; note: string; noteOptionIds: string[] };
 
@@ -24,13 +24,25 @@ export function PosPage() {
   const navigate = useNavigate();
   const text = posText[language];
   const products = data.products.filter((product) => product.isActive && product.categoryId === categoryId).sort((a, b) => a.sortOrder - b.sortOrder);
-  const cartTotal = useMemo(
-    () => cart.reduce((sum, line) => {
-      const product = data.products.find((candidate) => candidate.id === line.productId);
-      return sum + (product ? itemSubtotal(product.price, line.quantity) : 0);
-    }, 0),
-    [cart, data.products],
-  );
+
+  function selectedNotes(noteOptionIds: string[]) {
+    return noteOptionIds.map((id) => data.productNoteOptions.find((note) => note.id === id && note.isActive)).filter(Boolean) as ProductNoteOption[];
+  }
+
+  function noteAdjustment(noteOptionIds: string[]) {
+    return selectedNotes(noteOptionIds).reduce((sum, note) => sum + (note.priceDelta || 0), 0);
+  }
+
+  function lineUnitPrice(basePrice: number, noteOptionIds: string[]) {
+    return Math.max(0, basePrice + noteAdjustment(noteOptionIds));
+  }
+
+  function lineSubtotal(line: CartLine) {
+    const product = data.products.find((candidate) => candidate.id === line.productId);
+    return product ? itemSubtotal(lineUnitPrice(product.price, line.noteOptionIds), line.quantity) : 0;
+  }
+
+  const cartTotal = useMemo(() => cart.reduce((sum, line) => sum + lineSubtotal(line), 0), [cart, data.productNoteOptions, data.products]);
 
   function addProduct(productId: string) {
     setSubmitError("");
@@ -42,11 +54,7 @@ export function PosPage() {
   }
 
   function changeQuantity(productId: string, delta: number) {
-    setCart((current) =>
-      current
-        .map((line) => (line.productId === productId ? { ...line, quantity: Math.max(1, line.quantity + delta) } : line))
-        .filter((line) => line.quantity > 0),
-    );
+    setCart((current) => current.map((line) => (line.productId === productId ? { ...line, quantity: Math.max(1, line.quantity + delta) } : line)));
   }
 
   function productNoteGroups(productId: string) {
@@ -56,17 +64,12 @@ export function PosPage() {
   }
 
   function buildLineNote(line: CartLine) {
-    const labels = line.noteOptionIds
-      .map((id) => data.productNoteOptions.find((note) => note.id === id))
-      .filter(Boolean)
-      .map((note) => noteLabel(note!, language));
+    const labels = selectedNotes(line.noteOptionIds).map((note) => noteLabel(note, language));
     return [...labels, line.note.trim()].filter(Boolean).join(noteSeparator);
   }
 
   function hasMissingRequiredNotes() {
-    return cart.some((line) =>
-      productNoteGroups(line.productId).some((group) => group.isRequired && !group.noteOptionIds.some((id) => line.noteOptionIds.includes(id))),
-    );
+    return cart.some((line) => productNoteGroups(line.productId).some((group) => group.isRequired && !group.noteOptionIds.some((id) => line.noteOptionIds.includes(id))));
   }
 
   function toggleLineNote(productId: string, noteId: string, group: ProductNoteGroup) {
@@ -85,6 +88,11 @@ export function PosPage() {
     );
   }
 
+  function noteButtonLabel(note: ProductNoteOption) {
+    const delta = note.priceDelta || 0;
+    return `${noteLabel(note, language)}${delta ? ` ${delta > 0 ? "+" : ""}${formatMoney(delta)}` : ""}`;
+  }
+
   function submit() {
     if (cart.length === 0) return;
     setSubmitError("");
@@ -93,7 +101,7 @@ export function PosPage() {
         orderType,
         source: "STAFF",
         note: orderNote,
-        items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity, note: buildLineNote(line) })),
+        items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity, note: buildLineNote(line), noteOptionIds: line.noteOptionIds })),
       });
       setCart([]);
       setOrderNote("");
@@ -115,18 +123,10 @@ export function PosPage() {
           </label>
         </PageHeader>
         <div className="segmented">
-          {enabledOrderTypes.map((type) => (
-            <button key={type} className={orderType === type ? "active" : ""} onClick={() => setOrderType(type)}>
-              {orderTypeI18n[language][type]}
-            </button>
-          ))}
+          {enabledOrderTypes.map((type) => <button key={type} className={orderType === type ? "active" : ""} onClick={() => setOrderType(type)}>{orderTypeI18n[language][type]}</button>)}
         </div>
         <div className="tabs">
-          {activeCategories.map((category) => (
-            <button key={category.id} className={categoryId === category.id ? "active" : ""} onClick={() => setCategoryId(category.id)}>
-              {categoryName(category, language)}
-            </button>
-          ))}
+          {activeCategories.map((category) => <button key={category.id} className={categoryId === category.id ? "active" : ""} onClick={() => setCategoryId(category.id)}>{categoryName(category, language)}</button>)}
         </div>
         <div className="product-grid">
           {products.map((product) => (
@@ -139,21 +139,19 @@ export function PosPage() {
         </div>
       </div>
       <aside className="cart-panel">
-        <div className="cart-title">
-          <h2>{text.cart}</h2>
-          <span>{cart.length}</span>
-        </div>
+        <div className="cart-title"><h2>{text.cart}</h2><span>{cart.length}</span></div>
         <div className="cart-lines">
           {cart.length === 0 && <p className="muted">{text.empty}</p>}
           {cart.map((line) => {
             const product = data.products.find((candidate) => candidate.id === line.productId);
             if (!product) return null;
             const groups = productNoteGroups(product.id);
+            const unitPrice = lineUnitPrice(product.price, line.noteOptionIds);
             return (
               <div className="cart-line" key={line.productId}>
                 <div>
                   <strong>{productName(product, language)}</strong>
-                  <span>{formatMoney(product.price)} · {text.subtotal} {formatMoney(itemSubtotal(product.price, line.quantity))}</span>
+                  <span>{formatMoney(unitPrice)} · {text.subtotal} {formatMoney(itemSubtotal(unitPrice, line.quantity))}</span>
                 </div>
                 <div className="stepper">
                   <button title={text.decrease} onClick={() => changeQuantity(line.productId, -1)}><Minus size={15} /></button>
@@ -164,40 +162,22 @@ export function PosPage() {
                 {groups.map((group) => (
                   <div className="quick-notes" key={group.id}>
                     <span className="note-group-title">{group.name} {group.isRequired && "*"}</span>
-                    {group.noteOptionIds
-                      .map((id) => data.productNoteOptions.find((note) => note.id === id && note.isActive))
-                      .filter(Boolean)
-                      .map((note) => (
-                        <button
-                          key={note!.id}
-                          className={line.noteOptionIds.includes(note!.id) ? "active" : ""}
-                          onClick={() => toggleLineNote(line.productId, note!.id, group)}
-                        >
-                          {noteLabel(note!, language)}
-                        </button>
-                      ))}
+                    {group.noteOptionIds.map((id) => data.productNoteOptions.find((note) => note.id === id && note.isActive)).filter(Boolean).map((note) => (
+                      <button key={note!.id} className={line.noteOptionIds.includes(note!.id) ? "active" : ""} onClick={() => toggleLineNote(line.productId, note!.id, group)}>{noteButtonLabel(note!)}</button>
+                    ))}
                   </div>
                 ))}
-                <input placeholder={text.itemNote} value={line.note} onChange={(event) => setCart((current) => current.map((candidate) => (candidate.productId === line.productId ? { ...candidate, note: event.target.value } : candidate)))} />
+                <input placeholder={text.itemNote} value={line.note} onChange={(event) => setCart((current) => current.map((candidate) => candidate.productId === line.productId ? { ...candidate, note: event.target.value } : candidate))} />
               </div>
             );
           })}
         </div>
         <textarea placeholder={text.orderNote} value={orderNote} onChange={(event) => setOrderNote(event.target.value)} />
-        <div className="cart-total">
-          <span>{text.total}</span>
-          <strong>{formatMoney(cartTotal)}</strong>
-        </div>
+        <div className="cart-total"><span>{text.total}</span><strong>{formatMoney(cartTotal)}</strong></div>
         {submitError && <p className="form-error">{submitError}</p>}
         {hasMissingRequiredNotes() && <p className="form-error">{text.missingRequiredNotes}</p>}
-        <button className="primary-button wide" disabled={cart.length === 0 || hasMissingRequiredNotes()} onClick={submit}>
-          <Send size={18} />
-          {text.submit}
-        </button>
-        <a className="secondary-link" href="/menu" target="_blank" rel="noreferrer">
-          <ShoppingBag size={16} />
-          {text.openQr}
-        </a>
+        <button className="primary-button wide" disabled={cart.length === 0 || hasMissingRequiredNotes()} onClick={submit}><Send size={18} />{text.submit}</button>
+        <a className="secondary-link" href="/menu" target="_blank" rel="noreferrer"><ShoppingBag size={16} />{text.openQr}</a>
       </aside>
     </section>
   );

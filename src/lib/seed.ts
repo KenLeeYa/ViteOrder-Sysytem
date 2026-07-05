@@ -218,7 +218,7 @@ const seedProductNoteGroups: ProductNoteGroup[] = [
 
 export function createSeedData(): AppData {
   return {
-    catalogVersion: 2,
+    catalogVersion: 3,
     organization: {
       id: "org-vietorder-demo",
       name: "VietOrder 總部",
@@ -236,6 +236,8 @@ export function createSeedData(): AppData {
       { platform: "MC_PRINT3", enabled: false, menuSyncEnabled: false, orderSyncEnabled: false, printConnectionMode: "CLOUDPRNT" },
       { platform: "FOODPANDA", enabled: false, menuSyncEnabled: false, orderSyncEnabled: false },
       { platform: "UBEREATS", enabled: false, menuSyncEnabled: false, orderSyncEnabled: false },
+      { platform: "LINE_PAY", enabled: false, menuSyncEnabled: false, orderSyncEnabled: false },
+      { platform: "JKO_PAY", enabled: false, menuSyncEnabled: false, orderSyncEnabled: false },
     ],
     store: {
       id: STORE_ID,
@@ -246,10 +248,10 @@ export function createSeedData(): AppData {
       enabledOrderTypes: ["DINE_IN", "TAKEOUT", "DELIVERY"],
       paymentMethods: [
         { id: "CASH", label: "現金", isActive: true },
-        { id: "LINE_PAY", label: "LINE Pay", isActive: true },
-        { id: "JKO_PAY", label: "街口支付", isActive: true },
-        { id: "FOODPANDA", label: "熊貓", isActive: true },
-        { id: "UBEREATS", label: "UB", isActive: true },
+        { id: "LINE_PAY", label: "LINE Pay", isActive: true, linkedPlatforms: ["LINE_PAY"] },
+        { id: "JKO_PAY", label: "街口支付", isActive: true, linkedPlatforms: ["JKO_PAY"] },
+        { id: "FOODPANDA", label: "熊貓", isActive: true, linkedPlatforms: ["FOODPANDA"] },
+        { id: "UBEREATS", label: "UB", isActive: true, linkedPlatforms: ["UBEREATS"] },
       ],
     },
     users,

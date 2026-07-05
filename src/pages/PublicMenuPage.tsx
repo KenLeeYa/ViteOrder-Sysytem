@@ -11,7 +11,7 @@ import {
 } from "../lib/i18n";
 import { formatMoney, itemSubtotal } from "../lib/money";
 import { useStore } from "../lib/store";
-import type { OrderType, ProductNoteGroup } from "../lib/types";
+import type { IntegrationPlatform, OrderType, ProductNoteGroup, ProductNoteOption } from "../lib/types";
 
 type CartLine = { productId: string; quantity: number; note: string; noteOptionIds: string[] };
 
@@ -36,10 +36,11 @@ export function PublicMenuPage() {
   const total = useMemo(
     () => cart.reduce((sum, line) => {
       const product = data.products.find((candidate) => candidate.id === line.productId);
-      return sum + (product ? itemSubtotal(product.price, line.quantity) : 0);
+      return sum + (product ? itemSubtotal(lineUnitPrice(product.price, line.noteOptionIds), line.quantity) : 0);
     }, 0),
-    [cart, data.products],
+    [cart, data.productNoteOptions, data.products],
   );
+  const enabledMobilePayments = (data.integrations || []).filter((integration) => integration.enabled && ["LINE_PAY", "JKO_PAY"].includes(integration.platform));
   const submittedOrder = data.orders.find((order) => order.id === submittedOrderId);
   const isReady = submittedOrder?.status === "READY";
   const pickupParts = submittedNo.split("-");
@@ -62,6 +63,37 @@ export function PublicMenuPage() {
     });
   }
 
+  function selectedNotes(noteOptionIds: string[]) {
+    return noteOptionIds.map((id) => data.productNoteOptions.find((note) => note.id === id && note.isActive)).filter(Boolean) as ProductNoteOption[];
+  }
+
+  function noteAdjustment(noteOptionIds: string[]) {
+    return selectedNotes(noteOptionIds).reduce((sum, item) => sum + (item.priceDelta || 0), 0);
+  }
+
+  function lineUnitPrice(basePrice: number, noteOptionIds: string[]) {
+    return Math.max(0, basePrice + noteAdjustment(noteOptionIds));
+  }
+
+  function mobilePaymentLabel(platform: IntegrationPlatform) {
+    if (platform === "LINE_PAY") return "LINE Pay";
+    if (platform === "JKO_PAY") return "街口支付";
+    return platform;
+  }
+
+  function startMobilePayment(platform: IntegrationPlatform) {
+    const integration = data.integrations.find((item) => item.platform === platform);
+    if (!submittedOrderId) {
+      window.alert("請先送出訂單，再選擇行動支付付款。");
+      return;
+    }
+    if (!integration?.clientId || !integration.clientSecret || (platform === "JKO_PAY" && !integration.storeId)) {
+      window.alert(`${mobilePaymentLabel(platform)} 尚未設定正式串接憑證，請至設定啟用並填入憑證。`);
+      return;
+    }
+    window.alert(`${mobilePaymentLabel(platform)} 已啟用；正式跳轉付款需在 HTTPS 網域部署後串接付款請求 API。`);
+  }
+
   function submit() {
     if (cart.length === 0) return;
     setSubmitError("");
@@ -71,7 +103,7 @@ export function PublicMenuPage() {
         source: "QR_MENU",
         tableNo: orderType === "DINE_IN" ? tableNo : undefined,
         note,
-        items: cart.map((line) => ({ ...line, note: buildLineNote(line) })),
+        items: cart.map((line) => ({ ...line, note: buildLineNote(line), noteOptionIds: line.noteOptionIds })),
       });
       setSubmittedNo(order.orderNo);
       setSubmittedOrderId(order.id);
@@ -161,16 +193,13 @@ export function PublicMenuPage() {
           </div>
           <div className="menu-list">
             {products.map((product) => (
-              <article className="menu-item clickable" key={product.id} onClick={() => add(product.id)}>
+              <article className="menu-item clickable compact-menu-item" key={product.id} onClick={() => add(product.id)}>
                 {product.imageUrl && <img src={product.imageUrl} alt={productName(product, language)} />}
                 <div>
                   <strong>{productName(product, language)}</strong>
                   {product.description && <span>{product.description}</span>}
                   <em>{formatMoney(product.price)}</em>
                 </div>
-                <button className="icon-button filled" title={text.add} onClick={(event) => { event.stopPropagation(); add(product.id); }}>
-                  <Plus size={18} />
-                </button>
               </article>
             ))}
           </div>
@@ -185,9 +214,10 @@ export function PublicMenuPage() {
             const product = data.products.find((candidate) => candidate.id === line.productId);
             if (!product) return null;
             const groups = productNoteGroups(product.id);
+            const unitPrice = lineUnitPrice(product.price, line.noteOptionIds);
             return (
               <div className="cart-line" key={line.productId}>
-                <div><strong>{productName(product, language)}</strong><span>{formatMoney(itemSubtotal(product.price, line.quantity))}</span></div>
+                <div><strong>{productName(product, language)}</strong><span>{formatMoney(itemSubtotal(unitPrice, line.quantity))}</span></div>
                 <div className="stepper">
                   <button title={text.decrease} onClick={() => setCart((current) => current.map((candidate) => candidate.productId === line.productId ? { ...candidate, quantity: Math.max(1, candidate.quantity - 1) } : candidate))}><Minus size={15} /></button>
                   <b>{line.quantity}</b>
@@ -205,7 +235,7 @@ export function PublicMenuPage() {
                           className={line.noteOptionIds.includes(item!.id) ? "active" : ""}
                           onClick={() => toggleLineNote(line.productId, item!.id, group)}
                         >
-                          {noteLabel(item!, language)}
+                          {noteLabel(item!, language)}{item!.priceDelta ? ` ${item!.priceDelta > 0 ? "+" : ""}${formatMoney(item!.priceDelta)}` : ""}
                         </button>
                       ))}
                   </div>
@@ -215,6 +245,15 @@ export function PublicMenuPage() {
           })}
           <textarea placeholder={text.note} value={note} onChange={(event) => setNote(event.target.value)} />
           <div className="cart-total"><span>{text.total}</span><strong>{formatMoney(total)}</strong></div>
+          {enabledMobilePayments.length > 0 && (
+            <div className="mobile-payments">
+              {enabledMobilePayments.map((integration) => (
+                <button className="secondary-button" type="button" key={integration.platform} onClick={() => startMobilePayment(integration.platform)}>
+                  {mobilePaymentLabel(integration.platform)}
+                </button>
+              ))}
+            </div>
+          )}
           {submitError && <p className="form-error">{submitError}</p>}
           {hasMissingRequiredNotes() && <p className="form-error">{text.missingRequiredNotes}</p>}
           <button className="primary-button wide" disabled={cart.length === 0 || hasMissingRequiredNotes()} onClick={submit}>

@@ -2,6 +2,7 @@ import { inTaipeiBusinessDate } from "./dates";
 import type { AppData, Order, PaymentMethod } from "./types";
 
 export interface ProductRank {
+  productId?: string;
   productNameZh: string;
   productNameVi?: string;
   productNameEn?: string;
@@ -56,8 +57,9 @@ export function productRanking(orders: Order[]) {
   const byName = new Map<string, ProductRank>();
   for (const order of orders) {
     for (const item of order.items) {
-      const key = `${item.productNameZhSnapshot}|${item.productNameViSnapshot || ""}|${item.productNameEnSnapshot || ""}`;
+      const key = `${item.productId}|${item.productNameZhSnapshot}|${item.productNameViSnapshot || ""}|${item.productNameEnSnapshot || ""}`;
       const current = byName.get(key) || {
+        productId: item.productId,
         productNameZh: item.productNameZhSnapshot,
         productNameVi: item.productNameViSnapshot,
         productNameEn: item.productNameEnSnapshot,
@@ -81,6 +83,39 @@ export function productRanking(orders: Order[]) {
 
 export function productRankingForRange(orders: Order[], start: string, end: string) {
   return productRanking(paidOrdersForRange(orders, start, end));
+}
+
+export function productSalesStatistics(data: AppData, start: string, end: string) {
+  const paidOrders = paidOrdersForRange(data.orders, start, end);
+  const productRows = productRanking(paidOrders).map((row) => {
+    const product = data.products.find((candidate) => candidate.id === row.productId || candidate.nameZh === row.productNameZh);
+    const category = product ? data.categories.find((candidate) => candidate.id === product.categoryId) : undefined;
+    return {
+      ...row,
+      productId: product?.id,
+      categoryId: category?.id || "uncategorized",
+      categoryName: category?.nameZh || "未分類",
+    };
+  });
+  const groupMap = new Map<string, { categoryId: string; categoryName: string; quantity: number; revenue: number; productCount: number }>();
+  for (const row of productRows) {
+    const current = groupMap.get(row.categoryId) || {
+      categoryId: row.categoryId,
+      categoryName: row.categoryName,
+      quantity: 0,
+      revenue: 0,
+      productCount: 0,
+    };
+    current.quantity += row.quantity;
+    current.revenue += row.revenue;
+    current.productCount += 1;
+    groupMap.set(row.categoryId, current);
+  }
+  return {
+    paidOrders,
+    productRows,
+    groupRows: [...groupMap.values()].sort((a, b) => b.revenue - a.revenue || b.quantity - a.quantity),
+  };
 }
 
 export function rangeReport(data: AppData, start: string, end: string) {

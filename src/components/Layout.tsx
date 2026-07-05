@@ -10,11 +10,12 @@ const navItems: Array<{ to: string; label: string; icon: typeof ShoppingCart; ro
   { to: "/kitchen", label: "廚房", icon: ChefHat, roles: ["OWNER", "MANAGER", "STAFF", "KITCHEN"] },
   { to: "/dashboard", label: "儀表板", icon: LayoutDashboard, roles: ["OWNER", "MANAGER"] },
   { to: "/reports/daily", label: "日報", icon: BarChart3, roles: ["OWNER", "MANAGER"] },
+  { to: "/reports/products", label: "銷售統計", icon: BarChart3, roles: ["OWNER", "MANAGER"] },
   { to: "/admin/products", label: "商品", icon: Package, roles: ["OWNER", "MANAGER"] },
-  { to: "/admin/product-notes", label: "註記管理", icon: MessageSquareText, roles: ["OWNER", "MANAGER"] },
+  { to: "/admin/product-notes", label: "註記", icon: MessageSquareText, roles: ["OWNER", "MANAGER"] },
   { to: "/admin/categories", label: "分類", icon: Tags, roles: ["OWNER", "MANAGER"] },
   { to: "/admin/settings", label: "設定", icon: Settings, roles: ["OWNER"] },
-] as const;
+];
 
 export function Layout() {
   const { currentUser, data, logout } = useStore();
@@ -65,6 +66,12 @@ export function Layout() {
             <span>{item.label}</span>
           </NavLink>
         ))}
+        {currentUser && (
+          <button className="bottom-item bottom-logout" type="button" onClick={logout}>
+            <LogOut size={19} />
+            <span>登出</span>
+          </button>
+        )}
       </nav>
     </div>
   );

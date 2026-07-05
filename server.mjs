@@ -235,7 +235,7 @@ function buildMenuPayload(data, platform) {
           options: group.noteOptionIds.map((noteId) => activeNotes.get(noteId)).filter(Boolean).map((note) => ({
             id: note.id,
             name: note.label,
-            price: 0,
+            price: note.priceDelta || 0,
           })),
         })),
       })),

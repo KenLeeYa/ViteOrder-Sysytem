@@ -131,7 +131,9 @@ function migrateData(parsed: AppData) {
   const seed = createSeedData();
   const organization = parsed.organization || seed.organization;
   const branches = parsed.branches || seed.branches;
-  const integrations = parsed.integrations || seed.integrations;
+  const integrationMap = new Map(seed.integrations.map((integration) => [integration.platform, integration]));
+  (parsed.integrations || []).forEach((integration) => integrationMap.set(integration.platform, { ...integrationMap.get(integration.platform), ...integration }));
+  const integrations = [...integrationMap.values()];
   const store = {
     ...seed.store,
     ...parsed.store,
@@ -139,7 +141,13 @@ function migrateData(parsed: AppData) {
     enabledOrderTypes: parsed.store.enabledOrderTypes || seed.store.enabledOrderTypes,
     paymentMethods: (parsed.store.paymentMethods || seed.store.paymentMethods).map((method) => ({
       ...method,
-      linkedPlatforms: method.linkedPlatforms || (method.id === "FOODPANDA" ? ["FOODPANDA" as const] : method.id === "UBEREATS" ? ["UBEREATS" as const] : []),
+      linkedPlatforms: method.linkedPlatforms || (
+        method.id === "FOODPANDA" ? ["FOODPANDA" as const]
+          : method.id === "UBEREATS" ? ["UBEREATS" as const]
+            : method.id === "LINE_PAY" ? ["LINE_PAY" as const]
+              : method.id === "JKO_PAY" ? ["JKO_PAY" as const]
+                : []
+      ),
     })),
   };
   const legacyNotes = (parsed.productNoteOptions || []) as Array<ProductNoteOption & { productId?: string }>;
