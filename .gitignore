@@ -7,3 +7,5 @@ playwright-report/
 .env
 .env.local
 vietorder_web_pos_codex_package/
+menu-items.xlsx
+menu-items-inspect.json

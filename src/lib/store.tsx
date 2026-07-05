@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { hashPassword } from "./auth";
+import { asBoolean, splitList, type CsvRow } from "./catalogCsv";
 import { createId } from "./id";
 import { clampDiscount, itemSubtotal } from "./money";
 import { createSeedData } from "./seed";
@@ -75,6 +76,9 @@ interface StoreContextValue {
   toggleProductNoteOption(noteOptionId: string): void;
   upsertProductNoteGroup(input: Partial<ProductNoteGroup> & Pick<ProductNoteGroup, "name" | "productIds" | "noteOptionIds">): void;
   toggleProductNoteGroup(noteGroupId: string): void;
+  importProductsFromRows(rows: CsvRow[]): void;
+  importNotesFromRows(rows: CsvRow[]): void;
+  importNoteGroupsFromRows(rows: CsvRow[]): void;
   upsertCategory(input: Partial<Category> & Pick<Category, "nameZh">): void;
   toggleCategory(categoryId: string): void;
 }
@@ -88,7 +92,7 @@ function readInitialData() {
   if (!raw) return createSeedData();
   try {
     const parsed = JSON.parse(raw) as AppData;
-    return migrateData(parsed);
+    return mergeSeedCatalog(migrateData(parsed));
   } catch {
     return createSeedData();
   }
@@ -136,6 +140,29 @@ function migrateData(parsed: AppData) {
     ...parsed,
     productNoteOptions: parsed.productNoteOptions || seed.productNoteOptions,
     productNoteGroups: parsed.productNoteGroups || seed.productNoteGroups,
+  };
+}
+
+function mergeSeedCatalog(data: AppData) {
+  const seed = createSeedData();
+  const currentCatalogVersion = 2;
+  if ((data.catalogVersion || 0) >= currentCatalogVersion) return data;
+
+  const legacyProductIds = new Set(["prod-chicken-pho", "prod-pork-rice", "prod-spring-roll", "prod-banh-mi", "prod-coffee"]);
+  const legacyNoteIds = new Set(["note-spicy", "note-no-sprout", "note-no-lettuce", "note-no-cilantro"]);
+  const legacyGroupIds = new Set(["group-pho-notes", "group-snack-notes"]);
+  const upsertById = <T extends { id: string }>(current: T[], incoming: T[]) => {
+    const map = new Map(current.map((item) => [item.id, item]));
+    incoming.forEach((item) => map.set(item.id, item));
+    return [...map.values()];
+  };
+  return {
+    ...data,
+    catalogVersion: currentCatalogVersion,
+    categories: upsertById(data.categories || [], seed.categories),
+    products: upsertById((data.products || []).filter((product) => !legacyProductIds.has(product.id)), seed.products),
+    productNoteOptions: upsertById((data.productNoteOptions || []).filter((note) => !legacyNoteIds.has(note.id)), seed.productNoteOptions),
+    productNoteGroups: upsertById((data.productNoteGroups || []).filter((group) => !legacyGroupIds.has(group.id)), seed.productNoteGroups),
   };
 }
 
@@ -353,6 +380,96 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!group) return;
         group.isActive = !group.isActive;
         audit(draft, currentUser, "TOGGLE_PRODUCT_NOTE_GROUP", "ProductNoteGroup", group.id);
+      });
+    },
+    importProductsFromRows(rows) {
+      mutate((draft) => {
+        rows.forEach((row, index) => {
+          const nameZh = row.name_zh || row["中文名稱"];
+          if (!nameZh) return;
+          const categoryName = row.category_name_zh || row["分類"] || "未分類";
+          let category = draft.categories.find((candidate) => candidate.id === row.category_id || candidate.nameZh === categoryName);
+          if (!category) {
+            category = {
+              id: row.category_id || id("cat"),
+              storeId: draft.store.id,
+              nameZh: categoryName,
+              nameEn: row.category_name_en || undefined,
+              nameVi: row.category_name_vi || undefined,
+              sortOrder: draft.categories.length + 1,
+              isActive: true,
+            };
+            draft.categories.push(category);
+          } else {
+            category.nameEn = row.category_name_en || category.nameEn;
+            category.nameVi = row.category_name_vi || category.nameVi;
+          }
+          const existing = draft.products.find((product) => product.id === row.id || product.nameZh === nameZh);
+          const product: Product = {
+            id: existing?.id || row.id || id("prod"),
+            storeId: draft.store.id,
+            categoryId: category.id,
+            nameZh,
+            nameEn: row.name_en || row["英文名稱"] || undefined,
+            nameVi: row.name_vi || row["越文名稱"] || undefined,
+            description: row.description || row["備註"] || undefined,
+            imageUrl: row.image_url || undefined,
+            mnemonicCode: row.mnemonic_code || undefined,
+            price: Number(String(row.price || row["價格"] || "0").replace(/[$,]/g, "")) || 0,
+            sortOrder: Number(row.sort_order || index + 1),
+            isActive: asBoolean(row.is_active, true),
+          };
+          if (existing) Object.assign(existing, product);
+          else draft.products.push(product);
+        });
+        audit(draft, currentUser, "IMPORT_PRODUCTS", "Product");
+      });
+    },
+    importNotesFromRows(rows) {
+      mutate((draft) => {
+        rows.forEach((row, index) => {
+          const label = row.label || row["註記內容"];
+          if (!label) return;
+          const existing = draft.productNoteOptions.find((note) => note.id === row.id || note.label === label);
+          const note: ProductNoteOption = {
+            id: existing?.id || row.id || id("note"),
+            storeId: draft.store.id,
+            label,
+            sortOrder: Number(row.sort_order || index + 1),
+            isActive: asBoolean(row.is_active, true),
+          };
+          if (existing) Object.assign(existing, note);
+          else draft.productNoteOptions.push(note);
+        });
+        audit(draft, currentUser, "IMPORT_PRODUCT_NOTES", "ProductNoteOption");
+      });
+    },
+    importNoteGroupsFromRows(rows) {
+      mutate((draft) => {
+        rows.forEach((row, index) => {
+          const name = row.name || row["群組名稱"];
+          if (!name) return;
+          const productIds = splitList(row.product_names || row.product_ids || row["套用商品"])
+            .map((value) => draft.products.find((product) => product.id === value || product.nameZh === value)?.id)
+            .filter(Boolean) as string[];
+          const noteOptionIds = splitList(row.note_labels || row.note_option_ids || row["包含註記"])
+            .map((value) => draft.productNoteOptions.find((note) => note.id === value || note.label === value)?.id)
+            .filter(Boolean) as string[];
+          if (productIds.length === 0 || noteOptionIds.length === 0) return;
+          const existing = draft.productNoteGroups.find((group) => group.id === row.id || group.name === name);
+          const group: ProductNoteGroup = {
+            id: existing?.id || row.id || id("group"),
+            storeId: draft.store.id,
+            name,
+            productIds,
+            noteOptionIds,
+            sortOrder: Number(row.sort_order || index + 1),
+            isActive: asBoolean(row.is_active, true),
+          };
+          if (existing) Object.assign(existing, group);
+          else draft.productNoteGroups.push(group);
+        });
+        audit(draft, currentUser, "IMPORT_PRODUCT_NOTE_GROUPS", "ProductNoteGroup");
       });
     },
     toggleProductNoteOption(noteOptionId) {

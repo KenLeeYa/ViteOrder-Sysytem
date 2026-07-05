@@ -48,6 +48,8 @@ ChangeMe123!
 
 - 登入與角色導覽
 - 商品與分類管理
+- 商品 CSV 匯入/匯出
+- 註記與註記群組 CSV 匯入/匯出
 - 員工 POS 下單
 - 顧客 QR 菜單 `/menu`
 - 訂單狀態、取消與結帳
@@ -57,11 +59,29 @@ ChangeMe123!
 - 商品銷售排行
 - localStorage 示範資料與重置
 
+## 菜單與註記匯入/匯出
+
+後台「商品管理」可匯出 `vietorder-products.csv`，欄位包含：
+
+```text
+id, category_name_zh, category_name_en, category_name_vi, name_zh, name_en, name_vi, price, description, image_url, sort_order, is_active
+```
+
+後台「註記管理」可分別匯出單一註記與註記群組：
+
+```text
+單一註記：id, label, sort_order, is_active
+註記群組：id, name, product_names, note_labels, sort_order, is_active
+```
+
+`product_names` 與 `note_labels` 可用半形分號 `;` 或全形分號 `；` 分隔多個項目。匯入會以 `id` 優先更新既有資料，沒有 `id` 時會用商品中文名稱、註記名稱或群組名稱比對。
+
 ## 驗證
 
 ```bash
 npm run test
 npm run build
+npm run test:e2e
 npm audit --audit-level=moderate
 ```
 

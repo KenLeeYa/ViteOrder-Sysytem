@@ -1,15 +1,24 @@
-import { Plus, Save, ToggleLeft, ToggleRight } from "lucide-react";
-import { FormEvent, useState } from "react";
+import { Download, Plus, Save, ToggleLeft, ToggleRight, Upload } from "lucide-react";
+import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import { PageHeader } from "../components/PageHeader";
+import { downloadText, noteExportRows, noteGroupExportRows, parseCsv, productExportRows, toCsv } from "../lib/catalogCsv";
 import { paymentLabel, paymentMethods } from "../lib/labels";
 import { formatMoney } from "../lib/money";
 import { useStore } from "../lib/store";
 import type { Category, Product } from "../lib/types";
 
+async function readCsvRows(event: ChangeEvent<HTMLInputElement>) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) return [];
+  return parseCsv(await file.text());
+}
+
 export function ProductsAdminPage() {
-  const { data, upsertProduct, toggleProduct } = useStore();
+  const { data, importProductsFromRows, upsertProduct, toggleProduct } = useStore();
   const [editing, setEditing] = useState<Product | null>(null);
   const [categoryId, setCategoryId] = useState(data.categories[0]?.id || "");
+  const productImportRef = useRef<HTMLInputElement>(null);
   const categories = data.categories.slice().sort((a, b) => a.sortOrder - b.sortOrder);
   const products = data.products.slice().sort((a, b) => a.sortOrder - b.sortOrder);
 
@@ -33,9 +42,27 @@ export function ProductsAdminPage() {
     event.currentTarget.reset();
   }
 
+  function exportProducts() {
+    downloadText("vietorder-products.csv", toCsv(productExportRows(data)));
+  }
+
+  async function importProducts(event: ChangeEvent<HTMLInputElement>) {
+    const rows = await readCsvRows(event);
+    if (rows.length > 0) importProductsFromRows(rows);
+  }
+
   return (
     <section>
       <PageHeader title="商品管理" eyebrow="Products">
+        <button className="secondary-button" onClick={exportProducts}>
+          <Download size={17} />
+          匯出
+        </button>
+        <button className="secondary-button" onClick={() => productImportRef.current?.click()}>
+          <Upload size={17} />
+          匯入
+        </button>
+        <input ref={productImportRef} type="file" accept=".csv,text/csv" hidden onChange={importProducts} />
         <button className="secondary-button" onClick={() => setEditing(null)}>
           <Plus size={17} />
           新增
@@ -78,9 +105,19 @@ export function ProductsAdminPage() {
 }
 
 export function ProductNotesAdminPage() {
-  const { data, upsertProductNoteGroup, upsertProductNoteOption, toggleProductNoteGroup, toggleProductNoteOption } = useStore();
+  const {
+    data,
+    importNoteGroupsFromRows,
+    importNotesFromRows,
+    upsertProductNoteGroup,
+    upsertProductNoteOption,
+    toggleProductNoteGroup,
+    toggleProductNoteOption,
+  } = useStore();
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const noteImportRef = useRef<HTMLInputElement>(null);
+  const groupImportRef = useRef<HTMLInputElement>(null);
   const products = data.products.slice().sort((a, b) => a.sortOrder - b.sortOrder);
   const notes = (data.productNoteOptions || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
   const groups = (data.productNoteGroups || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
@@ -115,9 +152,45 @@ export function ProductNotesAdminPage() {
     event.currentTarget.reset();
   }
 
+  function exportNotes() {
+    downloadText("vietorder-notes.csv", toCsv(noteExportRows(notes)));
+  }
+
+  function exportNoteGroups() {
+    downloadText("vietorder-note-groups.csv", toCsv(noteGroupExportRows(data)));
+  }
+
+  async function importNotes(event: ChangeEvent<HTMLInputElement>) {
+    const rows = await readCsvRows(event);
+    if (rows.length > 0) importNotesFromRows(rows);
+  }
+
+  async function importNoteGroups(event: ChangeEvent<HTMLInputElement>) {
+    const rows = await readCsvRows(event);
+    if (rows.length > 0) importNoteGroupsFromRows(rows);
+  }
+
   return (
     <section>
       <PageHeader title="註記管理" eyebrow="Product Notes">
+        <button className="secondary-button" onClick={exportNotes}>
+          <Download size={17} />
+          匯出單一註記
+        </button>
+        <button className="secondary-button" onClick={() => noteImportRef.current?.click()}>
+          <Upload size={17} />
+          匯入單一註記
+        </button>
+        <input ref={noteImportRef} type="file" accept=".csv,text/csv" hidden onChange={importNotes} />
+        <button className="secondary-button" onClick={exportNoteGroups}>
+          <Download size={17} />
+          匯出註記群組
+        </button>
+        <button className="secondary-button" onClick={() => groupImportRef.current?.click()}>
+          <Upload size={17} />
+          匯入註記群組
+        </button>
+        <input ref={groupImportRef} type="file" accept=".csv,text/csv" hidden onChange={importNoteGroups} />
         <button className="secondary-button" onClick={() => { setEditingNoteId(null); setEditingGroupId(null); }}>
           <Plus size={17} />
           新增

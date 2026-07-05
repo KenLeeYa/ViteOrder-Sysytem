@@ -134,6 +134,7 @@ export interface AuditLog {
 }
 
 export interface AppData {
+  catalogVersion?: number;
   store: Store;
   users: User[];
   categories: Category[];
