@@ -4,7 +4,7 @@ import { PageHeader } from "../components/PageHeader";
 import { downloadText, noteExportRows, noteGroupExportRows, parseCsv, productExportRows, toCsv } from "../lib/catalogCsv";
 import { orderTypeLabel, roleLabel } from "../lib/labels";
 import { formatMoney } from "../lib/money";
-import { useStore } from "../lib/store";
+import { isHeadquartersData, useStore } from "../lib/store";
 import type { Branch, Category, IntegrationSetting, OrderType, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "../lib/types";
 
 async function readCsvRows(event: ChangeEvent<HTMLInputElement>) {
@@ -437,7 +437,7 @@ export function CategoriesAdminPage() {
 
 export function SettingsPage() {
   const { data, deleteBranch, deletePaymentMethod, deleteUser, resetDemoData, updateIntegration, updateStoreSettings, upsertBranch, upsertPaymentMethod, upsertUser } = useStore();
-  const isHeadquarters = data.store.id === data.branches[0]?.id || data.branches.find((branch) => branch.id === data.store.id)?.code === "MAIN";
+  const isHeadquarters = isHeadquartersData(data);
   const [branchEditing, setBranchEditing] = useState<Branch | null>(null);
   const [paymentEditing, setPaymentEditing] = useState<PaymentOption | null>(null);
   const [userEditing, setUserEditing] = useState<User | null>(null);

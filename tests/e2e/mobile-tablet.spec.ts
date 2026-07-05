@@ -199,6 +199,29 @@ test.describe("mobile and tablet core flows", () => {
     await expect(page.getByRole("heading", { name: "結帳模組" })).toBeVisible();
   });
 
+  test("branch owner cannot see headquarters identity or aggregate reports", async ({ page }) => {
+    await page.goto("/login");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.locator("select").first().selectOption("store-vietorder-branch-1");
+    await page.locator("form .primary-button").click();
+
+    await page.goto("/admin/settings");
+    await expect(page.getByText("VietOrder 總部")).toHaveCount(0);
+    await expect(page.getByText("VietOrder 越式小館")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "VietOrder 分店一" })).toBeVisible();
+
+    await page.goto("/reports/daily");
+    await expect(page.getByRole("combobox")).toHaveCount(0);
+    await expect(page.getByText("分店營收統計")).toHaveCount(0);
+    await expect(page.getByText("VietOrder 越式小館")).toHaveCount(0);
+
+    await page.goto("/reports/products");
+    await expect(page.getByRole("combobox")).toHaveCount(0);
+    await expect(page.getByText("分店銷售統計")).toHaveCount(0);
+    await expect(page.getByText("VietOrder 越式小館")).toHaveCount(0);
+  });
+
   test("headquarters reports show branch selector and note product mapping is grouped", async ({ page }) => {
     await loginAsOwner(page);
     await page.goto("/reports/daily");

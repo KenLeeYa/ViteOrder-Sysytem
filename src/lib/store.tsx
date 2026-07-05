@@ -13,6 +13,7 @@ const BRANCH_REGISTRY_KEY = "vietorder-branch-registry-v1";
 const SELECTED_BRANCH_KEY = "vietorder-selected-branch-id";
 const SESSION_KEY = "vietorder-session-user-id";
 const SYNC_ENDPOINT = "/api/data";
+export const HEADQUARTERS_STORE_ID = "store-vietorder-demo";
 
 const productSchema = z.object({
   categoryId: z.string().min(1),
@@ -415,8 +416,8 @@ function audit(data: AppData, user: User | null, action: string, entityType: str
   });
 }
 
-function isHeadquarters(data: AppData) {
-  return data.store.id === data.branches[0]?.id || data.branches.find((branch) => branch.id === data.store.id)?.code === "MAIN";
+export function isHeadquartersData(data: AppData) {
+  return data.store.id === HEADQUARTERS_STORE_ID;
 }
 
 function printPayload(order: Order, type: "KITCHEN_TICKET" | "RECEIPT") {
@@ -973,7 +974,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     upsertBranch(input) {
       mutate((draft) => {
-        if (!isHeadquarters(draft)) return;
+        if (!isHeadquartersData(draft)) return;
         draft.branches ||= [];
         const existing = input.id ? draft.branches.find((branch) => branch.id === input.id) : undefined;
         const next = {
@@ -996,7 +997,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     deleteBranch(branchId) {
       mutate((draft) => {
-        if (!isHeadquarters(draft)) return;
+        if (!isHeadquartersData(draft)) return;
         if (branchId === draft.store.id) return;
         draft.branches = (draft.branches || []).filter((branch) => branch.id !== branchId);
         writeBranchRegistry(draft.branches);

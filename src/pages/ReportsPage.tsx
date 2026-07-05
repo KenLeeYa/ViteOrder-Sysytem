@@ -7,15 +7,11 @@ import { resolveReportRange, todayInputValue, type ReportPeriod } from "../lib/d
 import { paymentLabel } from "../lib/labels";
 import { formatMoney } from "../lib/money";
 import { productSalesStatistics, rangeReport } from "../lib/report";
-import { useStore } from "../lib/store";
+import { HEADQUARTERS_STORE_ID, isHeadquartersData, useStore } from "../lib/store";
 import type { AppData, Branch } from "../lib/types";
 
-function isHeadquarters(data: AppData) {
-  return data.store.id === data.branches[0]?.id || data.branches.find((branch) => branch.id === data.store.id)?.code === "MAIN";
-}
-
 function branchStorageKey(branchId: string) {
-  return branchId === "store-vietorder-demo" ? "vietorder-data-v1" : `vietorder-data-v1-${branchId}`;
+  return branchId === HEADQUARTERS_STORE_ID ? "vietorder-data-v1" : `vietorder-data-v1-${branchId}`;
 }
 
 function readBranchData(branch: Branch, currentData: AppData) {
@@ -96,10 +92,10 @@ function RangeControls({
 
 export function DailyReportPage() {
   const { data } = useStore();
-  const canViewBranches = isHeadquarters(data);
-  const branches = data.branches.filter((branch) => branch.isActive);
+  const canViewBranches = isHeadquartersData(data);
+  const branches = canViewBranches ? data.branches.filter((branch) => branch.isActive) : [];
   const [branchFilter, setBranchFilter] = useState(canViewBranches ? "ALL" : data.store.id);
-  const branchData = useMemo(() => branches.map((branch) => ({ branch, data: readBranchData(branch, data) })).filter((item) => item.data), [branches, data]);
+  const branchData = useMemo(() => canViewBranches ? branches.map((branch) => ({ branch, data: readBranchData(branch, data) })).filter((item) => item.data) : [], [canViewBranches, branches, data]);
   const selectedBranchData = branchFilter === "ALL" ? branchData.map((item) => item.data!) : branchData.filter((item) => item.branch.id === branchFilter).map((item) => item.data!);
   const reportData = canViewBranches ? combineBranchData(data, selectedBranchData.length ? selectedBranchData : [data]) : data;
   const today = todayInputValue();
@@ -177,10 +173,10 @@ export function DailyReportPage() {
 
 export function ProductReportPage() {
   const { data } = useStore();
-  const canViewBranches = isHeadquarters(data);
-  const branches = data.branches.filter((branch) => branch.isActive);
+  const canViewBranches = isHeadquartersData(data);
+  const branches = canViewBranches ? data.branches.filter((branch) => branch.isActive) : [];
   const [branchFilter, setBranchFilter] = useState(canViewBranches ? "ALL" : data.store.id);
-  const branchData = useMemo(() => branches.map((branch) => ({ branch, data: readBranchData(branch, data) })).filter((item) => item.data), [branches, data]);
+  const branchData = useMemo(() => canViewBranches ? branches.map((branch) => ({ branch, data: readBranchData(branch, data) })).filter((item) => item.data) : [], [canViewBranches, branches, data]);
   const selectedBranchData = branchFilter === "ALL" ? branchData.map((item) => item.data!) : branchData.filter((item) => item.branch.id === branchFilter).map((item) => item.data!);
   const reportData = canViewBranches ? combineBranchData(data, selectedBranchData.length ? selectedBranchData : [data]) : data;
   const today = todayInputValue();
