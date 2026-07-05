@@ -582,7 +582,7 @@ textarea {
 }
 
 .menu-list {
-  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   align-items: stretch;
 }
 
@@ -1112,8 +1112,8 @@ textarea {
 }
 
 .compact-menu-item {
-  min-height: 118px;
-  height: 118px;
+  min-height: 126px;
+  height: 126px;
   cursor: pointer;
   align-items: stretch;
   transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
@@ -1129,9 +1129,14 @@ textarea {
 }
 
 .menu-item img {
-  width: 78px;
-  height: 96px;
+  flex: 0 0 92px;
+  width: 92px;
+  height: 104px;
   border-radius: 7px;
+  color: transparent;
+  font-size: 0;
+  overflow: hidden;
+  text-indent: -9999px;
 }
 
 .menu-item div {
@@ -1144,13 +1149,28 @@ textarea {
 
 .menu-item strong,
 .menu-item span {
+  min-width: 0;
   overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: auto;
+}
+
+.compact-menu-item strong {
+  display: -webkit-box;
+  font-size: 1.08rem;
+  line-height: 1.25;
+  max-height: 3.75em;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .menu-item em {
   color: #ad4b31;
   font-style: normal;
   font-weight: 900;
+  align-self: end;
+  white-space: nowrap;
 }
 
 .success-banner {
@@ -1329,8 +1349,9 @@ textarea {
   }
 
   .menu-item img {
-    width: 66px;
-    height: 82px;
+    flex-basis: 72px;
+    width: 72px;
+    height: 86px;
   }
 
   .order-topline,
@@ -1340,12 +1361,20 @@ textarea {
   }
 
   .menu-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(156px, 1fr));
   }
 
   .compact-menu-item {
-    height: 112px;
-    min-height: 112px;
+    height: 108px;
+    min-height: 108px;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .compact-menu-item strong {
+    font-size: 0.96rem;
+    line-height: 1.2;
+    max-height: 3.6em;
   }
 
   .product-admin-layout {
@@ -1390,6 +1419,17 @@ textarea {
 
   .cart-lines {
     max-height: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .menu-list {
+    grid-template-columns: 1fr;
+  }
+
+  .compact-menu-item {
+    height: 104px;
+    min-height: 104px;
   }
 }
 

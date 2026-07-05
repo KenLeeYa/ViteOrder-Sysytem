@@ -70,12 +70,28 @@ test.describe("mobile and tablet core flows", () => {
     await page.goto("/menu/store-vietorder-demo");
     await expect(page.locator(".menu-item").first()).toBeVisible();
     await expect(page.locator(".flag-language-switch button")).toHaveCount(7);
+    await page.locator(".tabs button").nth(1).click();
     const cardMetrics = await page.locator(".menu-item").evaluateAll((items) => items.slice(0, 4).map((item) => {
       const rect = item.getBoundingClientRect();
       return { width: rect.width, height: rect.height };
     }));
     expect(Math.max(...cardMetrics.map((item) => item.width))).toBeLessThan(360);
     expect(new Set(cardMetrics.map((item) => Math.round(item.height))).size).toBeLessThanOrEqual(1);
+
+    for (const languageIndex of [1, 3, 6]) {
+      await page.locator(".flag-language-switch button").nth(languageIndex).click();
+      const overflowing = await page.locator(".menu-item").evaluateAll((items) => items.slice(0, 4).flatMap((item) => {
+        const card = item.getBoundingClientRect();
+        return Array.from(item.querySelectorAll("img, strong, span, em"))
+          .filter((element) => {
+            const rect = element.getBoundingClientRect();
+            return rect.left < card.left - 1 || rect.right > card.right + 1 || rect.top < card.top - 1 || rect.bottom > card.bottom + 1;
+          })
+          .map((element) => element.textContent || element.tagName);
+      }));
+      expect(overflowing).toEqual([]);
+    }
+    await page.locator(".flag-language-switch button").first().click();
 
     await page.locator(".menu-item").first().click();
     await page.locator(".public-cart .quick-notes button").first().click();
