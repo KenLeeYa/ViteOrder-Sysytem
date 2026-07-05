@@ -20,6 +20,33 @@ ipconfig
 http://192.168.1.20:4175
 ```
 
+## 手機無法連線時的 QA 檢查
+
+先確認正式伺服器有啟動：
+
+```powershell
+Get-NetTCPConnection -LocalPort 4175
+```
+
+正常會看到 `LocalAddress` 為 `0.0.0.0`，`State` 為 `Listen`。
+
+在電腦上測試同一個區網網址：
+
+```powershell
+curl.exe -I http://你的電腦IP:4175
+```
+
+若電腦自己可以開、手機不能開，通常是 Windows 防火牆或 Wi-Fi 網路類型阻擋。請擇一處理：
+
+1. 到 `Windows 安全性 > 防火牆與網路保護 > 允許應用程式通過防火牆`，允許 `Node.js JavaScript Runtime` 在私人網路與公用網路通過。
+2. 或用系統管理員身分開啟 PowerShell，執行：
+
+```powershell
+New-NetFirewallRule -DisplayName "VietOrder POS LAN 4175" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 4175 -Profile Private,Public
+```
+
+3. 若店內 Wi-Fi 可調整，建議把目前連線網路改成 `私人網路`，再重新測試手機網址。
+
 ## MC-Print3 CloudPRNT
 
 1. 進入系統 `設定 > 外部整合`，確認 MC-Print3 已啟用。

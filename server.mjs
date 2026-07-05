@@ -476,11 +476,12 @@ const server = createServer(async (request, response) => {
   if (request.url?.startsWith("/api/data")) {
     if (request.method === "GET") {
       try {
+        const body = await readFile(dataFile, "utf8");
         response.writeHead(200, {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store",
         });
-        response.end(await readFile(dataFile, "utf8"));
+        response.end(body);
       } catch {
         await sendJson(response, 404, { error: "No shared data yet" });
       }
