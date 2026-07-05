@@ -1,5 +1,86 @@
 # VietOrder Web POS
 
+## Build and Mobile App Usage
+
+### Local web development
+
+```bash
+npm install
+npm run dev
+```
+
+Open:
+
+```text
+http://127.0.0.1:5173
+```
+
+### Phone and tablet LAN development
+
+```bash
+npm run dev:lan
+```
+
+Open from phone or tablet:
+
+```text
+http://YOUR_COMPUTER_LAN_IP:5175
+```
+
+### Multi-device LAN restaurant testing
+
+```bash
+npm run serve:lan
+```
+
+Open from POS, kitchen tablet, manager tablet, or customer QR device:
+
+```text
+http://YOUR_COMPUTER_LAN_IP:4175
+```
+
+### Production web build
+
+```bash
+npm run build
+npm run preview
+```
+
+### PWA test
+
+```bash
+npm run build
+npm run preview:lan
+```
+
+Install testing should be done from localhost or an HTTPS origin. LAN IP testing is useful for layout and flow checks, but most browsers require HTTPS for full PWA install behavior.
+
+### Android Capacitor build
+
+```bash
+npm run build
+npx cap sync android
+npx cap open android
+```
+
+### Android debug APK build
+
+Windows PowerShell:
+
+```powershell
+cd android
+.\gradlew.bat assembleDebug
+```
+
+macOS/Linux:
+
+```bash
+cd android
+./gradlew assembleDebug
+```
+
+More details are in [docs/BUILD_AND_APP_PACKAGING.md](docs/BUILD_AND_APP_PACKAGING.md).
+
 依照 `docs/` 內的 PRD、API、資料庫與匯出規格建立的本機可測 MVP。
 
 ## 本機測試
