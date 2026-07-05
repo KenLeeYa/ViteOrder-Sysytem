@@ -5,7 +5,7 @@ import { asBoolean, splitList, type CsvRow } from "./catalogCsv";
 import { createId } from "./id";
 import { clampDiscount, itemSubtotal } from "./money";
 import { createSeedData } from "./seed";
-import type { AppData, Branch, Category, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "./types";
+import type { AppData, Branch, Category, IntegrationSetting, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "./types";
 
 const STORAGE_KEY = "vietorder-data-v1";
 const SESSION_KEY = "vietorder-session-user-id";
@@ -105,6 +105,7 @@ interface StoreContextValue {
   deletePaymentMethod(paymentMethodId: string): void;
   upsertBranch(input: Partial<Branch> & Pick<Branch, "name" | "code" | "isActive">): void;
   deleteBranch(branchId: string): void;
+  updateIntegration(input: IntegrationSetting): void;
   upsertUser(input: Partial<User> & { name: string; email: string; role: Role; password?: string; isActive: boolean }): Promise<void>;
   deleteUser(userId: string): void;
 }
@@ -128,6 +129,7 @@ function migrateData(parsed: AppData) {
   const seed = createSeedData();
   const organization = parsed.organization || seed.organization;
   const branches = parsed.branches || seed.branches;
+  const integrations = parsed.integrations || seed.integrations;
   const store = {
     ...seed.store,
     ...parsed.store,
@@ -161,6 +163,7 @@ function migrateData(parsed: AppData) {
       ...parsed,
       organization,
       branches,
+      integrations,
       store,
       productNoteOptions: [...noteByLabel.values()],
       productNoteGroups: [...productNoteMap.entries()].map(([productId, noteOptionIds], index) => ({
@@ -181,6 +184,7 @@ function migrateData(parsed: AppData) {
     ...parsed,
     organization,
     branches,
+    integrations,
     store,
     productNoteOptions: parsed.productNoteOptions || seed.productNoteOptions,
     productNoteGroups: parsed.productNoteGroups || seed.productNoteGroups,
@@ -783,6 +787,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (branchId === draft.store.id) return;
         draft.branches = (draft.branches || []).filter((branch) => branch.id !== branchId);
         audit(draft, currentUser, "DELETE_BRANCH", "Branch", branchId);
+      });
+    },
+    updateIntegration(input) {
+      mutate((draft) => {
+        draft.integrations ||= [];
+        const existing = draft.integrations.find((integration) => integration.platform === input.platform);
+        if (existing) Object.assign(existing, input);
+        else draft.integrations.push(input);
+        audit(draft, currentUser, "UPDATE_INTEGRATION", "Integration", input.platform);
       });
     },
     async upsertUser(input) {

@@ -5,13 +5,28 @@ import { downloadText, noteExportRows, noteGroupExportRows, parseCsv, productExp
 import { orderTypeLabel, roleLabel } from "../lib/labels";
 import { formatMoney } from "../lib/money";
 import { useStore } from "../lib/store";
-import type { Branch, Category, OrderType, PaymentOption, Product, Role, User } from "../lib/types";
+import type { Branch, Category, IntegrationSetting, OrderType, PaymentOption, Product, Role, User } from "../lib/types";
 
 async function readCsvRows(event: ChangeEvent<HTMLInputElement>) {
   const file = event.target.files?.[0];
   event.target.value = "";
   if (!file) return [];
   return parseCsv(await file.text());
+}
+
+const integrationLabels: Record<IntegrationSetting["platform"], string> = {
+  MC_PRINT3: "MC-Print3",
+  FOODPANDA: "foodpanda",
+  UBEREATS: "Uber Eats",
+};
+
+function integrationDefault(platform: IntegrationSetting["platform"], data: { integrations?: IntegrationSetting[] }) {
+  return data.integrations?.find((integration) => integration.platform === platform) || {
+    platform,
+    enabled: false,
+    menuSyncEnabled: false,
+    orderSyncEnabled: false,
+  };
 }
 
 export function ProductsAdminPage() {
@@ -406,7 +421,7 @@ export function CategoriesAdminPage() {
 }
 
 export function SettingsPage() {
-  const { data, deleteBranch, deletePaymentMethod, deleteUser, resetDemoData, updateStoreSettings, upsertBranch, upsertPaymentMethod, upsertUser } = useStore();
+  const { data, deleteBranch, deletePaymentMethod, deleteUser, resetDemoData, updateIntegration, updateStoreSettings, upsertBranch, upsertPaymentMethod, upsertUser } = useStore();
   const [branchEditing, setBranchEditing] = useState<Branch | null>(null);
   const [paymentEditing, setPaymentEditing] = useState<PaymentOption | null>(null);
   const [userEditing, setUserEditing] = useState<User | null>(null);
@@ -464,6 +479,22 @@ export function SettingsPage() {
     });
     setUserEditing(null);
     event.currentTarget.reset();
+  }
+
+  function submitIntegration(event: FormEvent<HTMLFormElement>, platform: IntegrationSetting["platform"]) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    updateIntegration({
+      platform,
+      enabled: form.get("enabled") === "on",
+      menuSyncEnabled: form.get("menuSyncEnabled") === "on",
+      orderSyncEnabled: form.get("orderSyncEnabled") === "on",
+      clientId: String(form.get("clientId") || "").trim() || undefined,
+      clientSecret: String(form.get("clientSecret") || "").trim() || undefined,
+      chainId: String(form.get("chainId") || "").trim() || undefined,
+      storeId: String(form.get("storeId") || "").trim() || undefined,
+      webhookSecret: String(form.get("webhookSecret") || "").trim() || undefined,
+    });
   }
 
   return (
@@ -550,6 +581,50 @@ export function SettingsPage() {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+      <div className="panel">
+        <h2>外部整合</h2>
+        <p className="muted">MC-Print3 使用 CloudPRNT；foodpanda 與 Uber Eats 先提供接單 webhook 與菜單 payload，正式串接需平台開通 API 憑證。</p>
+        <div className="integration-grid">
+          {(["MC_PRINT3", "FOODPANDA", "UBEREATS"] as IntegrationSetting["platform"][]).map((platform) => {
+            const integration = integrationDefault(platform, data);
+            return (
+              <form className="integration-card form-grid" key={platform} onSubmit={(event) => submitIntegration(event, platform)}>
+                <h3>{integrationLabels[platform]}</h3>
+                <label className="checkbox-line"><input name="enabled" type="checkbox" defaultChecked={integration.enabled} /> 啟用整合</label>
+                <div className="check-grid">
+                  <label className="checkbox-line"><input name="orderSyncEnabled" type="checkbox" defaultChecked={integration.orderSyncEnabled} /> 接收訂單</label>
+                  <label className="checkbox-line"><input name="menuSyncEnabled" type="checkbox" defaultChecked={integration.menuSyncEnabled} /> 菜單同步</label>
+                </div>
+                {platform !== "MC_PRINT3" && (
+                  <>
+                    <label>Client ID<input name="clientId" defaultValue={integration.clientId || ""} /></label>
+                    <label>Client Secret<input name="clientSecret" type="password" defaultValue={integration.clientSecret || ""} /></label>
+                    {platform === "FOODPANDA" && <label>Chain ID<input name="chainId" defaultValue={integration.chainId || ""} /></label>}
+                    <label>Store / Vendor ID<input name="storeId" defaultValue={integration.storeId || ""} /></label>
+                    <label>Webhook Secret<input name="webhookSecret" type="password" defaultValue={integration.webhookSecret || ""} /></label>
+                  </>
+                )}
+                {platform === "MC_PRINT3" ? (
+                  <div className="endpoint-list">
+                    <span>CloudPRNT URL</span>
+                    <code>/api/cloudprnt</code>
+                    <span>列印佇列</span>
+                    <code>/api/print-jobs?status=PENDING</code>
+                  </div>
+                ) : (
+                  <div className="endpoint-list">
+                    <span>Webhook URL</span>
+                    <code>{platform === "FOODPANDA" ? "/api/external/foodpanda/orders" : "/api/external/ubereats/webhooks"}</code>
+                    <span>菜單 Payload</span>
+                    <code>{platform === "FOODPANDA" ? "/api/external/menu/foodpanda" : "/api/external/menu/ubereats"}</code>
+                  </div>
+                )}
+                <button className="primary-button" type="submit"><Save size={17} />儲存整合</button>
+              </form>
+            );
+          })}
         </div>
       </div>
     </section>

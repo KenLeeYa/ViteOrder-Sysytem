@@ -9,7 +9,7 @@ export type OrderStatus =
   | "CANCELLED"
   | "VOIDED";
 export type OrderType = "DINE_IN" | "TAKEOUT" | "DELIVERY";
-export type OrderSource = "STAFF" | "QR_MENU";
+export type OrderSource = "STAFF" | "QR_MENU" | "FOODPANDA" | "UBEREATS";
 export type PaymentMethod = string;
 
 export interface PaymentOption {
@@ -29,6 +29,20 @@ export interface Branch {
   name: string;
   code: string;
   isActive: boolean;
+}
+
+export type IntegrationPlatform = "MC_PRINT3" | "FOODPANDA" | "UBEREATS";
+
+export interface IntegrationSetting {
+  platform: IntegrationPlatform;
+  enabled: boolean;
+  clientId?: string;
+  clientSecret?: string;
+  chainId?: string;
+  storeId?: string;
+  webhookSecret?: string;
+  menuSyncEnabled: boolean;
+  orderSyncEnabled: boolean;
 }
 
 export interface Store {
@@ -187,6 +201,7 @@ export interface AppData {
   catalogVersion?: number;
   organization: Organization;
   branches: Branch[];
+  integrations: IntegrationSetting[];
   store: Store;
   users: User[];
   categories: Category[];

@@ -83,6 +83,11 @@ export function createSeedData(): AppData {
         isActive: true,
       },
     ],
+    integrations: [
+      { platform: "MC_PRINT3", enabled: false, menuSyncEnabled: false, orderSyncEnabled: false },
+      { platform: "FOODPANDA", enabled: false, menuSyncEnabled: false, orderSyncEnabled: false },
+      { platform: "UBEREATS", enabled: false, menuSyncEnabled: false, orderSyncEnabled: false },
+    ],
     store: {
       id: STORE_ID,
       name: "VietOrder 越式小館",

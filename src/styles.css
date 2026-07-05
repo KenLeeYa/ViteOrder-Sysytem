@@ -792,6 +792,42 @@ textarea {
   min-height: auto;
 }
 
+.integration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.integration-card {
+  border: 1px solid #ded7ca;
+  border-radius: 8px;
+  padding: 14px;
+  background: #fffdf8;
+}
+
+.integration-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.endpoint-list {
+  display: grid;
+  gap: 6px;
+  background: #f3ecde;
+  border-radius: 7px;
+  padding: 10px;
+  font-size: 0.86rem;
+}
+
+.endpoint-list span {
+  color: #657064;
+  font-weight: 900;
+}
+
+.endpoint-list code {
+  overflow-wrap: anywhere;
+}
+
 .public-menu {
   min-height: 100vh;
   background: #f5f4ef;
@@ -920,6 +956,7 @@ textarea {
 
   .pos-layout,
   .two-column,
+  .integration-grid,
   .admin-grid,
   .public-body,
   .detail-grid,
