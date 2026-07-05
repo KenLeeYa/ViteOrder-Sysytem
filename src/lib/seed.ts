@@ -68,29 +68,29 @@ const productNoteGroups: ProductNoteGroup[] = [
 ];
 
 const productImages: Record<string, string> = {
-  "prod-beef-pho": "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=700&q=80",
-  "prod-crispy-chicken-pho": "https://images.unsplash.com/photo-1555126634-323283e090fa?auto=format&fit=crop&w=700&q=80",
-  "prod-grilled-meat-pho": "https://images.unsplash.com/photo-1569058242567-93de6f36f8eb?auto=format&fit=crop&w=700&q=80",
-  "prod-fried-fish-pho": "https://images.unsplash.com/photo-1569058242253-92a9c755a0ec?auto=format&fit=crop&w=700&q=80",
-  "prod-beef-rice-noodles": "https://images.unsplash.com/photo-1503764654157-72d979d9af2f?auto=format&fit=crop&w=700&q=80",
-  "prod-crispy-chicken-rice-noodles": "https://images.unsplash.com/photo-1562967916-eb82221dfb36?auto=format&fit=crop&w=700&q=80",
-  "prod-grilled-meat-rice-noodles": "https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?auto=format&fit=crop&w=700&q=80",
-  "prod-fried-fish-rice-noodles": "https://images.unsplash.com/photo-1534766555764-ce878a5e3a2b?auto=format&fit=crop&w=700&q=80",
-  "prod-shrimp-spring-rolls": "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=700&q=80",
-  "prod-shrimp-pancake": "https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=700&q=80",
-  "prod-crispy-fried-chicken": "https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?auto=format&fit=crop&w=700&q=80",
-  "prod-crispy-chicken-wings": "https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=700&q=80",
-  "prod-shrimp-chips": "https://images.unsplash.com/photo-1621939514649-280e2ee25f60?auto=format&fit=crop&w=700&q=80",
-  "prod-fried-pumpkin": "https://images.unsplash.com/photo-1511690656952-34342bb7c2f2?auto=format&fit=crop&w=700&q=80",
-  "prod-french-fries": "https://images.unsplash.com/photo-1576107232684-1279f390859f?auto=format&fit=crop&w=700&q=80",
-  "prod-fried-fish-cup": "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=700&q=80",
-  "prod-beef-baguette": "https://images.unsplash.com/photo-1600628421066-f6bda6a7b976?auto=format&fit=crop&w=700&q=80",
-  "prod-grilled-meat-baguette": "https://images.unsplash.com/photo-1619096252214-ef06c45683e3?auto=format&fit=crop&w=700&q=80",
-  "prod-fried-fish-baguette": "https://images.unsplash.com/photo-1559847844-5315695dadae?auto=format&fit=crop&w=700&q=80",
-  "prod-condensed-milk-baguette": "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=700&q=80",
-  "prod-vietnamese-latte": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=700&q=80",
-  "prod-coconut-americano": "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=700&q=80",
-  "prod-coconut-water": "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=700&q=80",
+  "prod-beef-pho": "/menu-images/beef-pho.jpg",
+  "prod-crispy-chicken-pho": "/menu-images/crispy-chicken-pho.jpg",
+  "prod-grilled-meat-pho": "/menu-images/grilled-meat-pho.jpg",
+  "prod-fried-fish-pho": "/menu-images/fried-fish-pho.jpg",
+  "prod-beef-rice-noodles": "/menu-images/beef-rice-noodles.jpg",
+  "prod-crispy-chicken-rice-noodles": "/menu-images/crispy-chicken-rice-noodles.png",
+  "prod-grilled-meat-rice-noodles": "/menu-images/grilled-meat-rice-noodles.png",
+  "prod-fried-fish-rice-noodles": "/menu-images/fried-fish-rice-noodles.jpg",
+  "prod-shrimp-spring-rolls": "/menu-images/shrimp-spring-rolls.jpg",
+  "prod-shrimp-pancake": "/menu-images/shrimp-pancake.jpg",
+  "prod-crispy-fried-chicken": "/menu-images/crispy-fried-chicken.jpg",
+  "prod-crispy-chicken-wings": "/menu-images/crispy-chicken-wings.jpg",
+  "prod-shrimp-chips": "/menu-images/shrimp-chips.jpg",
+  "prod-fried-pumpkin": "/menu-images/fried-pumpkin.jpg",
+  "prod-french-fries": "/menu-images/french-fries.jpg",
+  "prod-fried-fish-cup": "/menu-images/fried-fish-cup.jpg",
+  "prod-beef-baguette": "/menu-images/beef-baguette.webp",
+  "prod-grilled-meat-baguette": "/menu-images/beef-baguette.webp",
+  "prod-fried-fish-baguette": "/menu-images/fried-fish-baguette.jpg",
+  "prod-condensed-milk-baguette": "/menu-images/condensed-milk-baguette.jpg",
+  "prod-vietnamese-latte": "/menu-images/vietnamese-latte.jpg",
+  "prod-coconut-americano": "/menu-images/coconut-americano.png",
+  "prod-coconut-water": "/menu-images/coconut-water.jpg",
 };
 
 const productsWithImages = products.map((product) => ({
@@ -259,7 +259,7 @@ const localizedSeedProductNoteGroups = seedProductNoteGroups.map((group) => ({ .
 
 export function createSeedData(): AppData {
   return {
-    catalogVersion: 7,
+    catalogVersion: 9,
     organization: {
       id: "org-vietorder-demo",
       name: "VietOrder 總部",

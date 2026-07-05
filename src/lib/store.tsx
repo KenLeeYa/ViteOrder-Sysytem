@@ -330,11 +330,53 @@ function migrateData(parsed: AppData) {
 
 function mergeSeedCatalog(data: AppData) {
   const seed = createSeedData();
-  const currentCatalogVersion = 7;
+  const currentCatalogVersion = 9;
 
   const legacyProductIds = new Set(["prod-chicken-pho", "prod-pork-rice", "prod-spring-roll", "prod-banh-mi", "prod-coffee"]);
   const legacyNoteIds = new Set(["note-spicy", "note-no-sprout", "note-no-lettuce", "note-no-cilantro"]);
   const legacyGroupIds = new Set(["group-pho-notes", "group-snack-notes"]);
+  const legacyProductImageUrls = new Set([
+    "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1555126634-323283e090fa?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1569058242567-93de6f36f8eb?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1569058242253-92a9c755a0ec?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1503764654157-72d979d9af2f?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1562967916-eb82221dfb36?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1534766555764-ce878a5e3a2b?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1621939514649-280e2ee25f60?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1511690656952-34342bb7c2f2?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1576107232684-1279f390859f?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1600628421066-f6bda6a7b976?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1619096252214-ef06c45683e3?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1559847844-5315695dadae?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=700&q=80",
+    "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=700&q=80",
+    "https://upload.wikimedia.org/wikipedia/commons/e/e1/Pho_bo.jpg",
+    "https://bizweb.dktcdn.net/100/492/284/products/img-4351-1-1.jpg?v=1698687808273",
+    "https://assets.platopusretail.com/10000085/d7/a9/d7a9472006b56e6ad53bb1edde7fb50d423b8622d11036075c4d2eea722b6639_thumbnail_512.jpg",
+    "https://tophaiphong.com/wp-content/uploads/2020/07/quan-ngon-o-van-cao-hai-phong8.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/7/7f/Bun_Bo_Nam_Bo_20230106_111344.jpg",
+    "https://hopvietnamese.co.uk/wp-content/uploads/2025/10/crispy-noodle.png",
+    "https://hopvietnamese.co.uk/wp-content/uploads/2025/10/pork-noodle.png",
+    "https://tophaiphong.com/wp-content/uploads/2020/07/quan-ngon-van-cao-hai-phong-9-1.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/1/17/East-asian-food-spring-rolls-3.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/0/05/Banh_Xeo%2C_Eden_Center.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/a/ab/Fried_Krupuk_Udang.JPG",
+    "https://upload.wikimedia.org/wikipedia/commons/8/8e/Pumpkin_Croquette_-_Goemon_Ramen_Bar_2025-12-10.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/6/64/Fishcake_on_salad.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/4/41/Banh_mi_from_Lee%27s_Sandwiches_in_Falls_Church.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/b/b7/Viet-coffee.jpg",
+    "https://hopvietnamese.co.uk/wp-content/uploads/2025/11/coconut-creme-black.png",
+    "https://upload.wikimedia.org/wikipedia/commons/d/df/Coconut_drink.jpg",
+  ]);
   const includesAllIds = <T extends { id: string }>(current: T[], incoming: T[]) => {
     const ids = new Set(current.map((item) => item.id));
     return incoming.every((item) => ids.has(item.id));
@@ -368,7 +410,7 @@ function mergeSeedCatalog(data: AppData) {
     products: mergeById((data.products || []).filter((product) => !legacyProductIds.has(product.id)), seed.products, (current, incoming) => ({
       ...incoming,
       ...current,
-      imageUrl: current.imageUrl || incoming.imageUrl,
+      imageUrl: current.imageUrl && !legacyProductImageUrls.has(current.imageUrl) ? current.imageUrl : incoming.imageUrl,
     })),
     productNoteOptions: mergeById((data.productNoteOptions || []).filter((note) => !legacyNoteIds.has(note.id)), seed.productNoteOptions, (current, incoming) => ({
       ...incoming,

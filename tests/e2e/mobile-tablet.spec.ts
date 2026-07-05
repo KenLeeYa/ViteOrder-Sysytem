@@ -70,6 +70,23 @@ test.describe("mobile and tablet core flows", () => {
     await page.goto("/menu/store-vietorder-demo");
     await expect(page.locator(".menu-item").first()).toBeVisible();
     await expect(page.locator(".flag-language-switch button")).toHaveCount(7);
+    const tabCount = await page.locator(".tabs button").count();
+    for (let tabIndex = 0; tabIndex < tabCount; tabIndex += 1) {
+      await page.locator(".tabs button").nth(tabIndex).click();
+      await expect(page.locator(".menu-item").first()).toBeVisible();
+      await page.waitForFunction(() => Array.from(document.querySelectorAll(".menu-item img"))
+        .every((image) => {
+          const img = image as HTMLImageElement;
+          return img.complete && img.naturalWidth > 0;
+        }));
+      const brokenImages = await page.locator(".menu-item img").evaluateAll((images) => images
+        .map((image) => {
+          const img = image as HTMLImageElement;
+          return { src: img.currentSrc || img.src, ok: img.complete && img.naturalWidth > 0 };
+        })
+        .filter((image) => !image.ok));
+      expect(brokenImages).toEqual([]);
+    }
     await page.locator(".tabs button").nth(1).click();
     const cardMetrics = await page.locator(".menu-item").evaluateAll((items) => items.slice(0, 4).map((item) => {
       const rect = item.getBoundingClientRect();

@@ -18,6 +18,13 @@ describe("catalog CSV helpers", () => {
     expect(rows.some((row) => row.name_zh === "牛肉湯河粉" && row.price === "150")).toBe(true);
     expect(toCsv(rows)).toContain("category_name_zh");
   });
+  it("ships local image references for every seed product", () => {
+    const data = createSeedData();
+
+    data.products.forEach((product) => {
+      expect(product.imageUrl, `${product.id}.imageUrl`).toMatch(/^\/menu-images\/.+\.(jpg|png|webp)$/);
+    });
+  });
 });
 
 describe("catalog note translations", () => {
