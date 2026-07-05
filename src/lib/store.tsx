@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { z } from "zod";
 import { hashPassword } from "./auth";
 import { asBoolean, splitList, type CsvRow } from "./catalogCsv";
+import { dataClient } from "./dataClient";
 import { createId } from "./id";
 import { clampDiscount, itemSubtotal } from "./money";
 import { canManageHeadquarters, canManageStoreSettings, HEADQUARTERS_STORE_ID, isHeadquartersData } from "./permissions";
@@ -9,12 +10,6 @@ import { isSafeImageUrl, normalizeSafeImageUrl } from "./security";
 import { createSeedData } from "./seed";
 import type { AppData, Branch, Category, IntegrationSetting, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "./types";
 
-const STORAGE_KEY = "vietorder-data-v1";
-const STORAGE_KEY_PREFIX = "vietorder-data-v1";
-const BRANCH_REGISTRY_KEY = "vietorder-branch-registry-v1";
-const SELECTED_BRANCH_KEY = "vietorder-selected-branch-id";
-const SESSION_KEY = "vietorder-session-user-id";
-const SYNC_ENDPOINT = "/api/data";
 export { HEADQUARTERS_STORE_ID, isHeadquartersData };
 
 const productSchema = z.object({
@@ -135,14 +130,6 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 
 const id = createId;
 
-function storageKeyForBranch(branchId: string) {
-  return branchId === createSeedData().store.id ? STORAGE_KEY : `${STORAGE_KEY_PREFIX}-${branchId}`;
-}
-
-function sessionKeyForBranch(branchId: string) {
-  return `${SESSION_KEY}-${branchId}`;
-}
-
 function branchFromPath() {
   const match = window.location.pathname.match(/^\/menu\/([^/]+)/);
   return match ? decodeURIComponent(match[1]) : "";
@@ -153,20 +140,12 @@ function defaultBranchRegistry() {
 }
 
 function readBranchRegistry() {
-  const raw = localStorage.getItem(BRANCH_REGISTRY_KEY);
-  if (!raw) return defaultBranchRegistry();
-  try {
-    const parsed = JSON.parse(raw) as Branch[];
-    const map = new Map(defaultBranchRegistry().map((branch) => [branch.id, branch]));
-    parsed.forEach((branch) => map.set(branch.id, branch));
-    return [...map.values()];
-  } catch {
-    return defaultBranchRegistry();
-  }
+  const branches = dataClient.listBranches();
+  return branches instanceof Promise ? defaultBranchRegistry() : branches;
 }
 
 function writeBranchRegistry(branches: Branch[]) {
-  localStorage.setItem(BRANCH_REGISTRY_KEY, JSON.stringify(branches));
+  void dataClient.saveBranches(branches);
 }
 
 const defaultAccountRoles: Array<{ role: Role; slug: string; label: string }> = [
@@ -222,14 +201,9 @@ function dataForBranch(branchId: string, branches = readBranchRegistry()) {
 }
 
 function readInitialData(branchId: string, branches = readBranchRegistry()) {
-  const raw = localStorage.getItem(storageKeyForBranch(branchId));
-  if (!raw) return dataForBranch(branchId, branches);
-  try {
-    const parsed = JSON.parse(raw) as AppData;
-    return enrichCatalogTranslations(mergeSeedCatalog(migrateData(parsed)));
-  } catch {
-    return dataForBranch(branchId, branches);
-  }
+  const loaded = dataClient.loadData(branchId, branches);
+  if (loaded instanceof Promise) return dataForBranch(branchId, branches);
+  return enrichCatalogTranslations(mergeSeedCatalog(migrateData(loaded)));
 }
 
 function migrateData(parsed: AppData) {
@@ -539,45 +513,38 @@ function enqueuePrintJob(data: AppData, order: Order, type: "KITCHEN_TICKET" | "
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const initialBranches = readBranchRegistry();
-  const initialBranchId = branchFromPath() || localStorage.getItem(SELECTED_BRANCH_KEY) || initialBranches[0]?.id || createSeedData().store.id;
+  const initialBranchId = branchFromPath() || dataClient.getSelectedBranchId() || initialBranches[0]?.id || createSeedData().store.id;
   const [branches, setBranches] = useState<Branch[]>(initialBranches);
   const [selectedBranchId, setSelectedBranchId] = useState(initialBranchId);
   const [data, setData] = useState<AppData>(() => readInitialData(initialBranchId, initialBranches));
-  const [currentUserId, setCurrentUserId] = useState<string | null>(() => localStorage.getItem(sessionKeyForBranch(initialBranchId)) || localStorage.getItem(SESSION_KEY));
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
+    const session = dataClient.getSession(initialBranchId);
+    return session instanceof Promise ? null : session;
+  });
   const latestDataRef = useRef(data);
   const syncReadyRef = useRef(false);
   const applyingRemoteRef = useRef(false);
   const currentUser = useMemo(() => data.users.find((user) => user.id === currentUserId) || null, [data.users, currentUserId]);
-  const syncEndpoint = `${SYNC_ENDPOINT}?branch=${encodeURIComponent(selectedBranchId)}`;
 
   useEffect(() => {
     latestDataRef.current = data;
-    localStorage.setItem(storageKeyForBranch(selectedBranchId), JSON.stringify(data));
+    void dataClient.saveData(selectedBranchId, data);
     if (!syncReadyRef.current || applyingRemoteRef.current) return;
-    void fetch(syncEndpoint, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    }).catch(() => undefined);
-  }, [data, selectedBranchId, syncEndpoint]);
+    void dataClient.pushData(selectedBranchId, data).catch(() => undefined);
+  }, [data, selectedBranchId]);
 
   useEffect(() => {
     let cancelled = false;
     syncReadyRef.current = false;
     async function pullRemoteData() {
       try {
-        const response = await fetch(syncEndpoint, { cache: "no-store" });
-        if (response.status === 404) {
+        const remoteData = await dataClient.pullData(selectedBranchId);
+        if (!remoteData) {
           syncReadyRef.current = true;
-          await fetch(syncEndpoint, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(latestDataRef.current),
-          });
+          await dataClient.pushData(selectedBranchId, latestDataRef.current);
           return;
         }
-        if (!response.ok) return;
-        const remote = enrichCatalogTranslations(mergeSeedCatalog(migrateData(await response.json() as AppData)));
+        const remote = enrichCatalogTranslations(mergeSeedCatalog(migrateData(remoteData)));
         if (cancelled) return;
         if (JSON.stringify(remote) !== JSON.stringify(latestDataRef.current)) {
           applyingRemoteRef.current = true;
@@ -598,7 +565,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [syncEndpoint]);
+  }, [selectedBranchId]);
 
   function mutate(mutator: (draft: AppData) => void) {
     setData((current) => {
@@ -619,33 +586,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!branch) return;
       setBranches(nextBranches);
       setSelectedBranchId(branch.id);
-      localStorage.setItem(SELECTED_BRANCH_KEY, branch.id);
+      void dataClient.setSelectedBranchId(branch.id);
       const nextData = readInitialData(branch.id, nextBranches);
       latestDataRef.current = nextData;
       setData(nextData);
-      setCurrentUserId(localStorage.getItem(sessionKeyForBranch(branch.id)));
+      const session = dataClient.getSession(branch.id);
+      setCurrentUserId(session instanceof Promise ? null : session);
     },
     async login(email, password) {
-      const passwordHash = await hashPassword(password);
-      const user = data.users.find((candidate) => candidate.email.toLowerCase() === email.toLowerCase() && candidate.passwordHash === passwordHash && candidate.isActive);
+      const user = await dataClient.login({ email, password, branchId: selectedBranchId, data });
       if (!user) return false;
       setCurrentUserId(user.id);
-      localStorage.setItem(sessionKeyForBranch(selectedBranchId), user.id);
-      localStorage.setItem(SESSION_KEY, user.id);
       return true;
     },
     logout() {
       setCurrentUserId(null);
-      localStorage.removeItem(sessionKeyForBranch(selectedBranchId));
-      localStorage.removeItem(SESSION_KEY);
+      void dataClient.logout(selectedBranchId);
     },
     resetDemoData() {
       const seeded = dataForBranch(selectedBranchId, branches);
       setData(seeded);
       setCurrentUserId(null);
-      localStorage.removeItem(sessionKeyForBranch(selectedBranchId));
-      localStorage.removeItem(SESSION_KEY);
-      localStorage.setItem(storageKeyForBranch(selectedBranchId), JSON.stringify(seeded));
+      void dataClient.logout(selectedBranchId);
+      void dataClient.saveData(selectedBranchId, seeded);
     },
     requestCustomerPayment(orderId, paymentMethod) {
       mutate((draft) => {
@@ -1113,9 +1076,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         writeBranchRegistry(nextBranches);
         setBranches(nextBranches);
         const branch = existing || draft.branches[draft.branches.length - 1];
-        if (branch && !localStorage.getItem(storageKeyForBranch(branch.id))) {
-          localStorage.setItem(storageKeyForBranch(branch.id), JSON.stringify(dataForBranch(branch.id, nextBranches)));
-        }
+        if (branch) void dataClient.ensureBranchData(branch.id, dataForBranch(branch.id, nextBranches));
         audit(draft, currentUser, existing ? "UPDATE_BRANCH" : "CREATE_BRANCH", "Branch", existing?.id);
       });
     },

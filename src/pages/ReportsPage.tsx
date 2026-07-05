@@ -3,26 +3,18 @@ import { useMemo, useState } from "react";
 import { MetricCard } from "../components/MetricCard";
 import { PageHeader } from "../components/PageHeader";
 import { buildDailyReportCsv, buildProductSalesCsv, downloadCsv } from "../lib/csv";
+import { dataClient } from "../lib/dataClient";
 import { resolveReportRange, todayInputValue, type ReportPeriod } from "../lib/dates";
 import { paymentLabel } from "../lib/labels";
 import { formatMoney } from "../lib/money";
 import { productSalesStatistics, rangeReport } from "../lib/report";
-import { HEADQUARTERS_STORE_ID, isHeadquartersData, useStore } from "../lib/store";
+import { isHeadquartersData, useStore } from "../lib/store";
 import type { AppData, Branch } from "../lib/types";
-
-function branchStorageKey(branchId: string) {
-  return branchId === HEADQUARTERS_STORE_ID ? "vietorder-data-v1" : `vietorder-data-v1-${branchId}`;
-}
 
 function readBranchData(branch: Branch, currentData: AppData) {
   if (branch.id === currentData.store.id) return currentData;
-  const raw = localStorage.getItem(branchStorageKey(branch.id));
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as AppData;
-  } catch {
-    return null;
-  }
+  const loaded = dataClient.loadData(branch.id, currentData.branches);
+  return loaded instanceof Promise ? null : loaded;
 }
 
 function combineBranchData(base: AppData, sources: AppData[]) {

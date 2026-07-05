@@ -29,7 +29,17 @@ flowchart LR
 
 ### Step 1: Add API Client Boundary
 
-Create `src/lib/apiClient.ts` with typed methods:
+Status: implemented as the Phase 2 data client boundary.
+
+Created files:
+
+- `src/lib/dataClient.ts`
+- `src/lib/localDataClient.ts`
+- `src/lib/apiDataClient.ts`
+
+The app still uses the existing `StoreProvider` API so UI pages do not need to be rewritten. Local/demo mode keeps the current localStorage plus LAN JSON API behavior, while API mode provides endpoint-backed placeholders for Phase 3.
+
+The data client exposes typed methods:
 
 - `login(input)`
 - `getSession()`
@@ -53,8 +63,8 @@ Keep the existing store provider, but route all reads/writes through this bounda
 
 Add two adapters behind the same interface:
 
-- `DemoStorageAdapter`: localStorage plus current seed data.
-- `HttpApiAdapter`: production HTTPS API.
+- `localDataClient`: localStorage plus current seed data and LAN JSON API sync.
+- `apiDataClient`: production HTTPS API endpoint adapter.
 
 Selection:
 
