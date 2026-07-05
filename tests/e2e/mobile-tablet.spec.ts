@@ -66,6 +66,27 @@ test.describe("mobile and tablet core flows", () => {
     await expect(page.locator(".success-banner")).toContainText("訂單已送出");
   });
 
+  test("PWA assets are reachable and staff routes use mobile navigation", async ({ page }) => {
+    const manifestResponse = await page.request.get("/manifest.webmanifest");
+    expect(manifestResponse.ok()).toBe(true);
+    const manifest = await manifestResponse.json();
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.icons.some((icon: { src?: string; purpose?: string }) => icon.src === "/app-icon-maskable-512.png" && icon.purpose === "maskable")).toBe(true);
+
+    const offlineResponse = await page.request.get("/offline.html");
+    expect(offlineResponse.ok()).toBe(true);
+    expect(await offlineResponse.text()).toContain("目前無法連線");
+
+    await loginAsOwner(page);
+    await expect(page.locator(".bottom-nav")).toBeVisible();
+    await page.locator(".bottom-nav").getByRole("link").nth(1).click();
+    await expect(page).toHaveURL(/\/orders$/);
+    await page.locator(".bottom-nav").getByRole("link").nth(2).click();
+    await expect(page).toHaveURL(/\/kitchen$/);
+    await page.locator(".bottom-nav").getByRole("link").nth(3).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
   test("public QR menu cards stay compact and online payment writes back", async ({ page }) => {
     await page.goto("/menu/store-vietorder-demo");
     await expect(page.locator(".menu-item").first()).toBeVisible();

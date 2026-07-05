@@ -4,6 +4,7 @@ import { roleLabel } from "../lib/labels";
 import { canManageHeadquarters } from "../lib/permissions";
 import { useStore } from "../lib/store";
 import type { Role } from "../lib/types";
+import { PwaInstallPrompt } from "./PwaInstallPrompt";
 
 const navItems: Array<{ to: string; label: string; branchLabel?: string; icon: typeof ShoppingCart; roles: Role[]; headquartersOnly?: boolean }> = [
   { to: "/pos", label: "點餐", icon: ShoppingCart, roles: ["OWNER", "MANAGER", "STAFF"] },
@@ -61,6 +62,7 @@ export function Layout() {
       <main className="content">
         <Outlet />
       </main>
+      <PwaInstallPrompt />
       <nav className="bottom-nav">
         {visibleNav.map((item) => (
           <NavLink key={item.to} to={item.to} className={({ isActive }) => `bottom-item ${isActive ? "active" : ""}`}>
