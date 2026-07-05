@@ -189,6 +189,9 @@ test.describe("mobile and tablet core flows", () => {
     await page.getByRole("button", { name: "登入" }).click();
     await page.goto("/admin/settings");
     await expect(page.getByRole("heading", { name: "總部 / 分店" })).toBeVisible();
+    await expect(page.getByTestId("headquarters-branch-panel")).toBeVisible();
+    await expect(page.getByTestId("reset-store-button")).toBeVisible();
+    await expect(page.getByTestId("settings-scope-notice")).toContainText("總部 OWNER");
 
     await page.goto("/login");
     await page.getByRole("button", { name: "登出" }).click();
@@ -196,6 +199,9 @@ test.describe("mobile and tablet core flows", () => {
     await page.getByRole("button", { name: "登入" }).click();
     await page.goto("/admin/settings");
     await expect(page.getByRole("heading", { name: "總部 / 分店" })).toHaveCount(0);
+    await expect(page.getByTestId("headquarters-branch-panel")).toHaveCount(0);
+    await expect(page.getByTestId("reset-store-button")).toHaveCount(0);
+    await expect(page.getByTestId("settings-scope-notice")).toContainText("分店 OWNER");
     await expect(page.getByRole("heading", { name: "結帳模組" })).toBeVisible();
   });
 
@@ -210,6 +216,10 @@ test.describe("mobile and tablet core flows", () => {
     await expect(page.getByText("VietOrder 總部")).toHaveCount(0);
     await expect(page.getByText("VietOrder 越式小館")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "VietOrder 分店一" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "分店設定" })).toBeVisible();
+    await expect(page.getByText("總部設定")).toHaveCount(0);
+    await expect(page.getByTestId("headquarters-branch-panel")).toHaveCount(0);
+    await expect(page.getByTestId("reset-store-button")).toHaveCount(0);
 
     await page.goto("/reports/daily");
     await expect(page.getByRole("combobox")).toHaveCount(0);

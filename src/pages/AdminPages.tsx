@@ -4,6 +4,7 @@ import { PageHeader } from "../components/PageHeader";
 import { downloadText, noteExportRows, noteGroupExportRows, parseCsv, productExportRows, toCsv } from "../lib/catalogCsv";
 import { orderTypeLabel, roleLabel } from "../lib/labels";
 import { formatMoney } from "../lib/money";
+import { canManageHeadquarters } from "../lib/permissions";
 import { isHeadquartersData, useStore } from "../lib/store";
 import type { Branch, Category, IntegrationSetting, OrderType, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "../lib/types";
 
@@ -436,8 +437,9 @@ export function CategoriesAdminPage() {
 }
 
 export function SettingsPage() {
-  const { data, deleteBranch, deletePaymentMethod, deleteUser, resetDemoData, updateIntegration, updateStoreSettings, upsertBranch, upsertPaymentMethod, upsertUser } = useStore();
+  const { currentUser, data, deleteBranch, deletePaymentMethod, deleteUser, resetDemoData, updateIntegration, updateStoreSettings, upsertBranch, upsertPaymentMethod, upsertUser } = useStore();
   const isHeadquarters = isHeadquartersData(data);
+  const canManageHq = canManageHeadquarters(currentUser, data);
   const [branchEditing, setBranchEditing] = useState<Branch | null>(null);
   const [paymentEditing, setPaymentEditing] = useState<PaymentOption | null>(null);
   const [userEditing, setUserEditing] = useState<User | null>(null);
@@ -530,10 +532,13 @@ export function SettingsPage() {
 
   return (
     <section>
-      <PageHeader title="系統設定" eyebrow="Settings" />
+      <PageHeader title={canManageHq ? "總部設定" : "分店設定"} eyebrow="Settings" />
+      <p className="muted" data-testid="settings-scope-notice">
+        {canManageHq ? "總部 OWNER：可管理分店、跨店統計與總部層級設定。" : "分店 OWNER：僅可管理目前分店的商品、帳號、付款與營運設定，不會顯示總部資料。"}
+      </p>
       <div className="two-column">
-        {isHeadquarters && (
-          <form className="panel form-grid" key={branchEditing?.id || "new-branch"} onSubmit={submitBranch}>
+        {canManageHq && (
+          <form className="panel form-grid" data-testid="headquarters-branch-panel" key={branchEditing?.id || "new-branch"} onSubmit={submitBranch}>
             <h2>總部 / 分店</h2>
             <p className="muted">總部：{data.organization.name}</p>
             <label>分店名稱<input name="name" required defaultValue={branchEditing?.name || ""} /></label>
@@ -555,7 +560,7 @@ export function SettingsPage() {
           </fieldset>
           {settingsError && <p className="form-error">{settingsError}</p>}
           <button className="primary-button" type="submit"><Save size={17} />儲存設定</button>
-          <button className="danger-button" type="button" onClick={resetDemoData}>重置示範資料</button>
+          {canManageHq && <button className="danger-button" data-testid="reset-store-button" type="button" onClick={resetDemoData}>重置示範資料</button>}
         </form>
         <form className="panel form-grid" key={paymentEditing?.id || "new-payment"} onSubmit={submitPayment}>
           <h2>結帳模組</h2>

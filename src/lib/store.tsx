@@ -4,6 +4,7 @@ import { hashPassword } from "./auth";
 import { asBoolean, splitList, type CsvRow } from "./catalogCsv";
 import { createId } from "./id";
 import { clampDiscount, itemSubtotal } from "./money";
+import { canManageHeadquarters, canManageStoreSettings, HEADQUARTERS_STORE_ID, isHeadquartersData } from "./permissions";
 import { isSafeImageUrl, normalizeSafeImageUrl } from "./security";
 import { createSeedData } from "./seed";
 import type { AppData, Branch, Category, IntegrationSetting, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "./types";
@@ -14,7 +15,7 @@ const BRANCH_REGISTRY_KEY = "vietorder-branch-registry-v1";
 const SELECTED_BRANCH_KEY = "vietorder-selected-branch-id";
 const SESSION_KEY = "vietorder-session-user-id";
 const SYNC_ENDPOINT = "/api/data";
-export const HEADQUARTERS_STORE_ID = "store-vietorder-demo";
+export { HEADQUARTERS_STORE_ID, isHeadquartersData };
 
 const productSchema = z.object({
   categoryId: z.string().min(1),
@@ -415,10 +416,6 @@ function audit(data: AppData, user: User | null, action: string, entityType: str
     entityId,
     createdAt: new Date().toISOString(),
   });
-}
-
-export function isHeadquartersData(data: AppData) {
-  return data.store.id === HEADQUARTERS_STORE_ID;
 }
 
 function printPayload(order: Order, type: "KITCHEN_TICKET" | "RECEIPT") {
@@ -944,6 +941,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return deleted;
     },
     updateStoreSettings(input) {
+      if (!canManageStoreSettings(currentUser)) return;
       if (!/^\d{4}$/.test(input.cancelPin)) throw new Error("PIN must be 4 digits");
       mutate((draft) => {
         draft.store.cancelPin = input.cancelPin;
@@ -952,6 +950,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     },
     upsertPaymentMethod(input) {
+      if (!canManageStoreSettings(currentUser)) return;
       mutate((draft) => {
         draft.store.paymentMethods ||= [];
         const existing = input.id ? draft.store.paymentMethods.find((method) => method.id === input.id) : undefined;
@@ -968,6 +967,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     },
     deletePaymentMethod(paymentMethodId) {
+      if (!canManageStoreSettings(currentUser)) return;
       mutate((draft) => {
         draft.store.paymentMethods = (draft.store.paymentMethods || []).filter((method) => method.id !== paymentMethodId);
         audit(draft, currentUser, "DELETE_PAYMENT_METHOD", "PaymentMethod", paymentMethodId);
@@ -975,7 +975,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     upsertBranch(input) {
       mutate((draft) => {
-        if (!isHeadquartersData(draft)) return;
+        if (!canManageHeadquarters(currentUser, draft)) return;
         draft.branches ||= [];
         const existing = input.id ? draft.branches.find((branch) => branch.id === input.id) : undefined;
         const next = {
@@ -998,7 +998,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     deleteBranch(branchId) {
       mutate((draft) => {
-        if (!isHeadquartersData(draft)) return;
+        if (!canManageHeadquarters(currentUser, draft)) return;
         if (branchId === draft.store.id) return;
         draft.branches = (draft.branches || []).filter((branch) => branch.id !== branchId);
         writeBranchRegistry(draft.branches);
@@ -1007,6 +1007,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     },
     updateIntegration(input) {
+      if (!canManageStoreSettings(currentUser)) return;
       mutate((draft) => {
         draft.integrations ||= [];
         const existing = draft.integrations.find((integration) => integration.platform === input.platform);
@@ -1016,6 +1017,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     },
     async upsertUser(input) {
+      if (!canManageStoreSettings(currentUser)) return;
       const passwordHash = input.password ? await hashPassword(input.password) : undefined;
       mutate((draft) => {
         const existing = input.id ? draft.users.find((user) => user.id === input.id) : undefined;
@@ -1032,6 +1034,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     },
     deleteUser(userId) {
+      if (!canManageStoreSettings(currentUser)) return;
       mutate((draft) => {
         const target = draft.users.find((user) => user.id === userId);
         if (target?.role === "OWNER" && draft.users.filter((user) => user.role === "OWNER" && user.isActive && user.id !== userId).length === 0) return;
