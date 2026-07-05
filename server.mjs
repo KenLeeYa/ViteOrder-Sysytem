@@ -36,6 +36,15 @@ async function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
+async function loadData() {
+  return JSON.parse(await readFile(dataFile, "utf8"));
+}
+
+async function saveData(data) {
+  await mkdir(dataDir, { recursive: true });
+  await writeFile(dataFile, JSON.stringify(data), "utf8");
+}
+
 async function serveStatic(request, response) {
   const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(url.pathname);
@@ -65,6 +74,45 @@ async function serveStatic(request, response) {
 }
 
 const server = createServer(async (request, response) => {
+  if (request.url?.startsWith("/api/print-jobs")) {
+    if (request.method === "GET") {
+      try {
+        const data = await loadData();
+        const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
+        const status = url.searchParams.get("status") || "PENDING";
+        const jobs = (data.printJobs || []).filter((job) => !status || job.status === status);
+        await sendJson(response, 200, jobs);
+      } catch {
+        await sendJson(response, 404, { error: "No shared data yet" });
+      }
+      return;
+    }
+
+    if (request.method === "PATCH") {
+      try {
+        const id = decodeURIComponent((request.url || "").split("/").pop() || "");
+        const input = JSON.parse(await readBody(request));
+        const data = await loadData();
+        const job = (data.printJobs || []).find((candidate) => candidate.id === id);
+        if (!job) {
+          await sendJson(response, 404, { error: "Print job not found" });
+          return;
+        }
+        job.status = input.status === "FAILED" ? "FAILED" : "PRINTED";
+        job.error = input.error || undefined;
+        job.printedAt = new Date().toISOString();
+        await saveData(data);
+        await sendJson(response, 200, job);
+      } catch {
+        await sendJson(response, 400, { error: "Invalid request" });
+      }
+      return;
+    }
+
+    await sendJson(response, 405, { error: "Method not allowed" });
+    return;
+  }
+
   if (request.url?.startsWith("/api/data")) {
     if (request.method === "GET") {
       try {
@@ -82,9 +130,7 @@ const server = createServer(async (request, response) => {
     if (request.method === "PUT") {
       try {
         const body = await readBody(request);
-        JSON.parse(body);
-        await mkdir(dataDir, { recursive: true });
-        await writeFile(dataFile, body, "utf8");
+        await saveData(JSON.parse(body));
         await sendJson(response, 200, { ok: true });
       } catch {
         await sendJson(response, 400, { error: "Invalid JSON" });

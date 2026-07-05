@@ -70,6 +70,19 @@ const productNoteGroups: ProductNoteGroup[] = [
 export function createSeedData(): AppData {
   return {
     catalogVersion: 2,
+    organization: {
+      id: "org-vietorder-demo",
+      name: "VietOrder 總部",
+    },
+    branches: [
+      {
+        id: STORE_ID,
+        organizationId: "org-vietorder-demo",
+        name: "VietOrder 越式小館",
+        code: "MAIN",
+        isActive: true,
+      },
+    ],
     store: {
       id: STORE_ID,
       name: "VietOrder 越式小館",
@@ -92,6 +105,7 @@ export function createSeedData(): AppData {
     productNoteGroups,
     orders: [],
     payments: [],
+    printJobs: [],
     auditLogs: [],
   };
 }

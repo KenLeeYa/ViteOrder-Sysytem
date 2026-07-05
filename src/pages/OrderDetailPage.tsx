@@ -37,7 +37,7 @@ export function OrderDetailPage() {
   const payment = data.payments.find((candidate) => candidate.orderId === order.id);
   const isCancelled = ["CANCELLED", "VOIDED"].includes(order.status);
   const isPaid = Boolean(order.paidAt);
-  const canCancel = currentUser?.role === "OWNER" || currentUser?.role === "MANAGER";
+  const canCancel = currentUser?.role === "OWNER" || currentUser?.role === "MANAGER" || currentUser?.role === "STAFF";
   const paymentMethodLabel = (method: string) => data.store.paymentMethods?.find((item) => item.id === method)?.label || paymentLabel[method] || method;
 
   function applyDiscountRate(rate: number) {

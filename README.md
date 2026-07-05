@@ -45,6 +45,27 @@ npm run serve:lan
 http://你的電腦區網IP:4175
 ```
 
+## 下一階段架構地基
+
+目前已先加入總部、分店與列印工作佇列資料模型：
+
+- `organization`：總部資料。
+- `branches`：分店清單，店主可在設定頁新增、修改、刪除分店基本資料。
+- `printJobs`：列印工作佇列，建立訂單會產生廚房單，結帳會產生收據。
+
+LAN 伺服器提供列印工作 API，後續可讓 MC-Print3 的 CloudPRNT 代理服務或本機列印代理程式介接：
+
+```text
+GET /api/print-jobs?status=PENDING
+PATCH /api/print-jobs/:id
+```
+
+`PATCH` body 範例：
+
+```json
+{ "status": "PRINTED" }
+```
+
 ## 測試帳號
 
 所有示範帳號密碼皆為：

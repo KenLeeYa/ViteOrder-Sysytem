@@ -18,6 +18,19 @@ export interface PaymentOption {
   isActive: boolean;
 }
 
+export interface Organization {
+  id: string;
+  name: string;
+}
+
+export interface Branch {
+  id: string;
+  organizationId: string;
+  name: string;
+  code: string;
+  isActive: boolean;
+}
+
 export interface Store {
   id: string;
   name: string;
@@ -158,8 +171,22 @@ export interface AuditLog {
   createdAt: string;
 }
 
+export interface PrintJob {
+  id: string;
+  storeId: string;
+  orderId: string;
+  type: "KITCHEN_TICKET" | "RECEIPT";
+  status: "PENDING" | "PRINTED" | "FAILED";
+  payload: string;
+  createdAt: string;
+  printedAt?: string;
+  error?: string;
+}
+
 export interface AppData {
   catalogVersion?: number;
+  organization: Organization;
+  branches: Branch[];
   store: Store;
   users: User[];
   categories: Category[];
@@ -168,5 +195,6 @@ export interface AppData {
   productNoteGroups: ProductNoteGroup[];
   orders: Order[];
   payments: Payment[];
+  printJobs: PrintJob[];
   auditLogs: AuditLog[];
 }

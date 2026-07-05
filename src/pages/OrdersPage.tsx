@@ -21,7 +21,7 @@ export function OrdersPage() {
   const orders = data.orders
     .filter((order) => order.createdAt && todayInputValue(new Date(order.createdAt)) === today)
     .filter((order) => active === "ALL" || order.status === active);
-  const canCancel = currentUser?.role === "OWNER" || currentUser?.role === "MANAGER";
+  const canCancel = currentUser?.role === "OWNER" || currentUser?.role === "MANAGER" || currentUser?.role === "STAFF";
 
   function cancelWithPin(orderId: string) {
     const pin = window.prompt("請輸入 4 位數取消 PIN");

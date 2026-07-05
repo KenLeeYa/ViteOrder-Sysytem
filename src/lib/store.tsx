@@ -5,7 +5,7 @@ import { asBoolean, splitList, type CsvRow } from "./catalogCsv";
 import { createId } from "./id";
 import { clampDiscount, itemSubtotal } from "./money";
 import { createSeedData } from "./seed";
-import type { AppData, Category, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "./types";
+import type { AppData, Branch, Category, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "./types";
 
 const STORAGE_KEY = "vietorder-data-v1";
 const SESSION_KEY = "vietorder-session-user-id";
@@ -103,6 +103,8 @@ interface StoreContextValue {
   updateStoreSettings(input: { cancelPin: string; enabledOrderTypes: OrderType[] }): void;
   upsertPaymentMethod(input: Partial<PaymentOption> & Pick<PaymentOption, "label">): void;
   deletePaymentMethod(paymentMethodId: string): void;
+  upsertBranch(input: Partial<Branch> & Pick<Branch, "name" | "code" | "isActive">): void;
+  deleteBranch(branchId: string): void;
   upsertUser(input: Partial<User> & { name: string; email: string; role: Role; password?: string; isActive: boolean }): Promise<void>;
   deleteUser(userId: string): void;
 }
@@ -124,6 +126,8 @@ function readInitialData() {
 
 function migrateData(parsed: AppData) {
   const seed = createSeedData();
+  const organization = parsed.organization || seed.organization;
+  const branches = parsed.branches || seed.branches;
   const store = {
     ...seed.store,
     ...parsed.store,
@@ -155,6 +159,8 @@ function migrateData(parsed: AppData) {
     });
     return {
       ...parsed,
+      organization,
+      branches,
       store,
       productNoteOptions: [...noteByLabel.values()],
       productNoteGroups: [...productNoteMap.entries()].map(([productId, noteOptionIds], index) => ({
@@ -168,13 +174,17 @@ function migrateData(parsed: AppData) {
         sortOrder: index + 1,
         isActive: true,
       })),
+      printJobs: parsed.printJobs || [],
     };
   }
   return {
     ...parsed,
+    organization,
+    branches,
     store,
     productNoteOptions: parsed.productNoteOptions || seed.productNoteOptions,
     productNoteGroups: parsed.productNoteGroups || seed.productNoteGroups,
+    printJobs: parsed.printJobs || [],
   };
 }
 
@@ -273,6 +283,32 @@ function audit(data: AppData, user: User | null, action: string, entityType: str
     action,
     entityType,
     entityId,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+function printPayload(order: Order, type: "KITCHEN_TICKET" | "RECEIPT") {
+  const lines = [
+    type === "KITCHEN_TICKET" ? "廚房單" : "收據",
+    `訂單：${order.orderNo}`,
+    `類型：${order.orderType}`,
+    order.tableNo ? `桌號：${order.tableNo}` : "",
+    ...order.items.map((item) => `${item.quantity}x ${item.productNameZhSnapshot}${item.note ? ` / ${item.note}` : ""}`),
+    order.note ? `備註：${order.note}` : "",
+    `金額：${order.finalAmount}`,
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+function enqueuePrintJob(data: AppData, order: Order, type: "KITCHEN_TICKET" | "RECEIPT") {
+  data.printJobs ||= [];
+  data.printJobs.unshift({
+    id: id("print"),
+    storeId: order.storeId,
+    orderId: order.id,
+    type,
+    status: "PENDING",
+    payload: printPayload(order, type),
     createdAt: new Date().toISOString(),
   });
 }
@@ -403,6 +439,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       };
       mutate((draft) => {
         draft.orders.unshift(created);
+        enqueuePrintJob(draft, created, "KITCHEN_TICKET");
         audit(draft, currentUser, "CREATE_ORDER", "Order", created.id);
       });
       return created;
@@ -453,6 +490,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           createdByUserId: currentUser?.id,
           createdAt: now,
         });
+        enqueuePrintJob(draft, order, "RECEIPT");
         audit(draft, currentUser, "CHECKOUT_ORDER", "Order", order.id);
       });
     },
@@ -723,6 +761,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       mutate((draft) => {
         draft.store.paymentMethods = (draft.store.paymentMethods || []).filter((method) => method.id !== paymentMethodId);
         audit(draft, currentUser, "DELETE_PAYMENT_METHOD", "PaymentMethod", paymentMethodId);
+      });
+    },
+    upsertBranch(input) {
+      mutate((draft) => {
+        draft.branches ||= [];
+        const existing = input.id ? draft.branches.find((branch) => branch.id === input.id) : undefined;
+        const next = {
+          organizationId: draft.organization.id,
+          name: input.name.trim(),
+          code: input.code.trim().toUpperCase(),
+          isActive: input.isActive,
+        };
+        if (existing) Object.assign(existing, next);
+        else draft.branches.push({ id: id("branch"), ...next });
+        audit(draft, currentUser, existing ? "UPDATE_BRANCH" : "CREATE_BRANCH", "Branch", existing?.id);
+      });
+    },
+    deleteBranch(branchId) {
+      mutate((draft) => {
+        if (branchId === draft.store.id) return;
+        draft.branches = (draft.branches || []).filter((branch) => branch.id !== branchId);
+        audit(draft, currentUser, "DELETE_BRANCH", "Branch", branchId);
       });
     },
     async upsertUser(input) {

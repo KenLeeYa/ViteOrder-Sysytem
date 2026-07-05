@@ -5,7 +5,7 @@ import { downloadText, noteExportRows, noteGroupExportRows, parseCsv, productExp
 import { orderTypeLabel, roleLabel } from "../lib/labels";
 import { formatMoney } from "../lib/money";
 import { useStore } from "../lib/store";
-import type { Category, OrderType, PaymentOption, Product, Role, User } from "../lib/types";
+import type { Branch, Category, OrderType, PaymentOption, Product, Role, User } from "../lib/types";
 
 async function readCsvRows(event: ChangeEvent<HTMLInputElement>) {
   const file = event.target.files?.[0];
@@ -406,7 +406,8 @@ export function CategoriesAdminPage() {
 }
 
 export function SettingsPage() {
-  const { data, deletePaymentMethod, deleteUser, resetDemoData, updateStoreSettings, upsertPaymentMethod, upsertUser } = useStore();
+  const { data, deleteBranch, deletePaymentMethod, deleteUser, resetDemoData, updateStoreSettings, upsertBranch, upsertPaymentMethod, upsertUser } = useStore();
+  const [branchEditing, setBranchEditing] = useState<Branch | null>(null);
   const [paymentEditing, setPaymentEditing] = useState<PaymentOption | null>(null);
   const [userEditing, setUserEditing] = useState<User | null>(null);
   const [settingsError, setSettingsError] = useState("");
@@ -437,6 +438,19 @@ export function SettingsPage() {
     event.currentTarget.reset();
   }
 
+  function submitBranch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    upsertBranch({
+      id: branchEditing?.id,
+      name: String(form.get("name") || ""),
+      code: String(form.get("code") || ""),
+      isActive: form.get("isActive") === "on",
+    });
+    setBranchEditing(null);
+    event.currentTarget.reset();
+  }
+
   async function submitUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -456,6 +470,24 @@ export function SettingsPage() {
     <section>
       <PageHeader title="店鋪設定" eyebrow="Settings" />
       <div className="two-column">
+        <form className="panel form-grid" key={branchEditing?.id || "new-branch"} onSubmit={submitBranch}>
+          <h2>總部 / 分店</h2>
+          <p className="muted">總部：{data.organization.name}</p>
+          <label>分店名稱<input name="name" required defaultValue={branchEditing?.name || ""} /></label>
+          <label>分店代碼<input name="code" required defaultValue={branchEditing?.code || ""} /></label>
+          <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={branchEditing?.isActive ?? true} /> 啟用</label>
+          <button className="primary-button" type="submit"><Save size={17} />儲存分店</button>
+          {branchEditing && branchEditing.id !== data.store.id && <button className="danger-button" type="button" onClick={() => { deleteBranch(branchEditing.id); setBranchEditing(null); }}>刪除分店</button>}
+          <div className="admin-list">
+            {(data.branches || []).map((branch) => (
+              <div className="admin-list-row" key={branch.id}>
+                <button className="row-main" type="button" onClick={() => setBranchEditing(branch)}>
+                  <span>{branch.name}<em>{branch.code} · {branch.isActive ? "啟用" : "停用"}</em></span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </form>
         <form className="panel form-grid" onSubmit={submitStoreSettings}>
           <h2>{data.store.name}</h2>
           <p className="muted">時區：{data.store.timezone}</p>
