@@ -5,7 +5,7 @@ import { asBoolean, splitList, type CsvRow } from "./catalogCsv";
 import { createId } from "./id";
 import { clampDiscount, itemSubtotal } from "./money";
 import { createSeedData } from "./seed";
-import type { AppData, Category, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, Product, ProductNoteGroup, ProductNoteOption, User } from "./types";
+import type { AppData, Category, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "./types";
 
 const STORAGE_KEY = "vietorder-data-v1";
 const SESSION_KEY = "vietorder-session-user-id";
@@ -100,6 +100,11 @@ interface StoreContextValue {
   upsertCategory(input: Partial<Category> & Pick<Category, "nameZh">): void;
   toggleCategory(categoryId: string): void;
   deleteCategory(categoryId: string): boolean;
+  updateStoreSettings(input: { cancelPin: string; enabledOrderTypes: OrderType[] }): void;
+  upsertPaymentMethod(input: Partial<PaymentOption> & Pick<PaymentOption, "label">): void;
+  deletePaymentMethod(paymentMethodId: string): void;
+  upsertUser(input: Partial<User> & { name: string; email: string; role: Role; password?: string; isActive: boolean }): Promise<void>;
+  deleteUser(userId: string): void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -119,6 +124,13 @@ function readInitialData() {
 
 function migrateData(parsed: AppData) {
   const seed = createSeedData();
+  const store = {
+    ...seed.store,
+    ...parsed.store,
+    cancelPin: parsed.store.cancelPin || seed.store.cancelPin,
+    enabledOrderTypes: parsed.store.enabledOrderTypes || seed.store.enabledOrderTypes,
+    paymentMethods: parsed.store.paymentMethods || seed.store.paymentMethods,
+  };
   const legacyNotes = (parsed.productNoteOptions || []) as Array<ProductNoteOption & { productId?: string }>;
   if (!parsed.productNoteGroups && legacyNotes.some((note) => note.productId)) {
     const noteByLabel = new Map<string, ProductNoteOption>();
@@ -143,6 +155,7 @@ function migrateData(parsed: AppData) {
     });
     return {
       ...parsed,
+      store,
       productNoteOptions: [...noteByLabel.values()],
       productNoteGroups: [...productNoteMap.entries()].map(([productId, noteOptionIds], index) => ({
         id: id("group"),
@@ -159,6 +172,7 @@ function migrateData(parsed: AppData) {
   }
   return {
     ...parsed,
+    store,
     productNoteOptions: parsed.productNoteOptions || seed.productNoteOptions,
     productNoteGroups: parsed.productNoteGroups || seed.productNoteGroups,
   };
@@ -687,6 +701,51 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         audit(draft, currentUser, "DELETE_CATEGORY", "Category", category?.id || categoryId);
       });
       return deleted;
+    },
+    updateStoreSettings(input) {
+      if (!/^\d{4}$/.test(input.cancelPin)) throw new Error("PIN must be 4 digits");
+      mutate((draft) => {
+        draft.store.cancelPin = input.cancelPin;
+        draft.store.enabledOrderTypes = input.enabledOrderTypes.length > 0 ? input.enabledOrderTypes : ["TAKEOUT"];
+        audit(draft, currentUser, "UPDATE_STORE_SETTINGS", "Store", draft.store.id);
+      });
+    },
+    upsertPaymentMethod(input) {
+      mutate((draft) => {
+        draft.store.paymentMethods ||= [];
+        const existing = input.id ? draft.store.paymentMethods.find((method) => method.id === input.id) : undefined;
+        if (existing) Object.assign(existing, { label: input.label.trim(), isActive: input.isActive ?? true });
+        else draft.store.paymentMethods.push({ id: id("pay"), label: input.label.trim(), isActive: input.isActive ?? true });
+        audit(draft, currentUser, existing ? "UPDATE_PAYMENT_METHOD" : "CREATE_PAYMENT_METHOD", "PaymentMethod", existing?.id);
+      });
+    },
+    deletePaymentMethod(paymentMethodId) {
+      mutate((draft) => {
+        draft.store.paymentMethods = (draft.store.paymentMethods || []).filter((method) => method.id !== paymentMethodId);
+        audit(draft, currentUser, "DELETE_PAYMENT_METHOD", "PaymentMethod", paymentMethodId);
+      });
+    },
+    async upsertUser(input) {
+      const passwordHash = input.password ? await hashPassword(input.password) : undefined;
+      mutate((draft) => {
+        const existing = input.id ? draft.users.find((user) => user.id === input.id) : undefined;
+        const next = {
+          name: input.name.trim(),
+          email: input.email.trim(),
+          role: input.role,
+          isActive: input.isActive,
+          ...(passwordHash ? { passwordHash } : {}),
+        };
+        if (existing) Object.assign(existing, next);
+        else draft.users.push({ id: id("user"), storeId: draft.store.id, passwordHash: passwordHash || "", ...next });
+        audit(draft, currentUser, existing ? "UPDATE_USER" : "CREATE_USER", "User", existing?.id);
+      });
+    },
+    deleteUser(userId) {
+      mutate((draft) => {
+        draft.users = draft.users.filter((user) => user.id !== userId);
+        audit(draft, currentUser, "DELETE_USER", "User", userId);
+      });
     },
   };
 

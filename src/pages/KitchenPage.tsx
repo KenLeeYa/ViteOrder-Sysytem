@@ -35,6 +35,7 @@ export function KitchenPage() {
                     </li>
                   ))}
                 </ul>
+                {order.note && <p className="note-box">備註：{order.note}</p>}
                 {status === "PENDING" && (
                   <button className="small-button primary-small" onClick={() => updateOrderStatus(order.id, "PREPARING")}>
                     <ArrowRight size={16} />

@@ -24,7 +24,7 @@ export const statusLabel: Record<OrderStatus, string> = {
   VOIDED: "已作廢",
 };
 
-export const paymentLabel: Record<PaymentMethod, string> = {
+export const paymentLabel: Record<string, string> = {
   CASH: "現金",
   LINE_PAY: "LINE Pay",
   JKO_PAY: "街口支付",

@@ -13,7 +13,7 @@ const navItems: Array<{ to: string; label: string; icon: typeof ShoppingCart; ro
   { to: "/admin/products", label: "商品", icon: Package, roles: ["OWNER", "MANAGER"] },
   { to: "/admin/product-notes", label: "註記管理", icon: MessageSquareText, roles: ["OWNER", "MANAGER"] },
   { to: "/admin/categories", label: "分類", icon: Tags, roles: ["OWNER", "MANAGER"] },
-  { to: "/admin/settings", label: "設定", icon: Settings, roles: ["OWNER", "MANAGER"] },
+  { to: "/admin/settings", label: "設定", icon: Settings, roles: ["OWNER"] },
 ] as const;
 
 export function Layout() {

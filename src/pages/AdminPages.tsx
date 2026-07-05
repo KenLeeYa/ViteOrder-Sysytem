@@ -2,10 +2,10 @@ import { Download, Plus, Save, ToggleLeft, ToggleRight, Trash2, Upload } from "l
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import { PageHeader } from "../components/PageHeader";
 import { downloadText, noteExportRows, noteGroupExportRows, parseCsv, productExportRows, toCsv } from "../lib/catalogCsv";
-import { paymentLabel, paymentMethods } from "../lib/labels";
+import { orderTypeLabel, roleLabel } from "../lib/labels";
 import { formatMoney } from "../lib/money";
 import { useStore } from "../lib/store";
-import type { Category, Product } from "../lib/types";
+import type { Category, OrderType, PaymentOption, Product, Role, User } from "../lib/types";
 
 async function readCsvRows(event: ChangeEvent<HTMLInputElement>) {
   const file = event.target.files?.[0];
@@ -406,21 +406,117 @@ export function CategoriesAdminPage() {
 }
 
 export function SettingsPage() {
-  const { data, resetDemoData } = useStore();
+  const { data, deletePaymentMethod, deleteUser, resetDemoData, updateStoreSettings, upsertPaymentMethod, upsertUser } = useStore();
+  const [paymentEditing, setPaymentEditing] = useState<PaymentOption | null>(null);
+  const [userEditing, setUserEditing] = useState<User | null>(null);
+  const [settingsError, setSettingsError] = useState("");
+
+  function submitStoreSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    try {
+      updateStoreSettings({
+        cancelPin: String(form.get("cancelPin") || ""),
+        enabledOrderTypes: form.getAll("enabledOrderTypes").map(String) as OrderType[],
+      });
+      setSettingsError("");
+    } catch {
+      setSettingsError("取消 PIN 必須是 4 位數字。");
+    }
+  }
+
+  function submitPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    upsertPaymentMethod({
+      id: paymentEditing?.id,
+      label: String(form.get("label") || ""),
+      isActive: form.get("isActive") === "on",
+    });
+    setPaymentEditing(null);
+    event.currentTarget.reset();
+  }
+
+  async function submitUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    await upsertUser({
+      id: userEditing?.id,
+      name: String(form.get("name") || ""),
+      email: String(form.get("email") || ""),
+      role: String(form.get("role") || "STAFF") as Role,
+      password: String(form.get("password") || ""),
+      isActive: form.get("isActive") === "on",
+    });
+    setUserEditing(null);
+    event.currentTarget.reset();
+  }
+
   return (
     <section>
       <PageHeader title="店鋪設定" eyebrow="Settings" />
       <div className="two-column">
-        <div className="panel">
+        <form className="panel form-grid" onSubmit={submitStoreSettings}>
           <h2>{data.store.name}</h2>
           <p className="muted">時區：{data.store.timezone}</p>
           <p className="muted">幣別：{data.store.currency}</p>
-          <button className="danger-button" onClick={resetDemoData}>重置所有示範資料</button>
-        </div>
-        <div className="panel">
+          <label>取消訂單 PIN<input name="cancelPin" inputMode="numeric" maxLength={4} pattern="\d{4}" defaultValue={data.store.cancelPin} /></label>
+          <fieldset className="check-grid">
+            <legend>開放點餐類型</legend>
+            {(["DINE_IN", "TAKEOUT", "DELIVERY"] as OrderType[]).map((type) => (
+              <label className="checkbox-line" key={type}>
+                <input name="enabledOrderTypes" type="checkbox" value={type} defaultChecked={(data.store.enabledOrderTypes || []).includes(type)} />
+                {orderTypeLabel[type]}
+              </label>
+            ))}
+          </fieldset>
+          {settingsError && <p className="form-error">{settingsError}</p>}
+          <button className="primary-button" type="submit"><Save size={17} />儲存設定</button>
+          <button className="danger-button" type="button" onClick={resetDemoData}>重置所有示範資料</button>
+        </form>
+        <form className="panel form-grid" key={paymentEditing?.id || "new-payment"} onSubmit={submitPayment}>
           <h2>付款方式</h2>
+          <label>名稱<input name="label" required defaultValue={paymentEditing?.label || ""} /></label>
+          <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={paymentEditing?.isActive ?? true} /> 啟用</label>
+          <button className="primary-button" type="submit"><Save size={17} />儲存付款方式</button>
           <div className="chip-row">
-            {paymentMethods.map((method) => <span className="chip" key={method}>{paymentLabel[method]}</span>)}
+            {(data.store.paymentMethods || []).map((method) => (
+              <button className="chip" type="button" key={method.id} onClick={() => setPaymentEditing(method)}>
+                {method.label}{method.isActive ? "" : "（停用）"}
+              </button>
+            ))}
+          </div>
+          {paymentEditing && <button className="danger-button" type="button" onClick={() => { deletePaymentMethod(paymentEditing.id); setPaymentEditing(null); }}>刪除付款方式</button>}
+        </form>
+      </div>
+      <div className="two-column">
+        <form className="panel form-grid" key={userEditing?.id || "new-user"} onSubmit={submitUser}>
+          <h2>帳號管理</h2>
+          <label>姓名<input name="name" required defaultValue={userEditing?.name || ""} /></label>
+          <label>Email<input name="email" type="email" required defaultValue={userEditing?.email || ""} /></label>
+          <label>密碼<input name="password" type="password" placeholder={userEditing ? "不修改請留空" : "必填"} required={!userEditing} /></label>
+          <label>角色
+            <select name="role" defaultValue={userEditing?.role || "STAFF"}>
+              <option value="OWNER">店主</option>
+              <option value="MANAGER">店長</option>
+              <option value="STAFF">員工</option>
+              <option value="KITCHEN">廚房</option>
+            </select>
+          </label>
+          <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={userEditing?.isActive ?? true} /> 啟用</label>
+          <button className="primary-button" type="submit"><Save size={17} />儲存帳號</button>
+          {userEditing && <button className="danger-button" type="button" onClick={() => { deleteUser(userEditing.id); setUserEditing(null); }}>刪除帳號</button>}
+        </form>
+        <div className="panel">
+          <h2>帳號列表</h2>
+          <div className="admin-list">
+            {data.users.map((user) => (
+              <div className="admin-list-row" key={user.id}>
+                <button className="row-main" onClick={() => setUserEditing(user)}>
+                  <span>{user.name}<em>{user.email} · {roleLabel[user.role]} · {user.isActive ? "啟用" : "停用"}</em></span>
+                </button>
+              </div>
+            ))}
           </div>
         </div>
       </div>

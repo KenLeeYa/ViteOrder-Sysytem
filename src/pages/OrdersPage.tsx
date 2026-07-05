@@ -15,12 +15,22 @@ function orderTypeClass(type: OrderType) {
 }
 
 export function OrdersPage() {
-  const { data, cancelOrder } = useStore();
+  const { currentUser, data, cancelOrder } = useStore();
   const [active, setActive] = useState<OrderStatus | "ALL">("ALL");
   const today = todayInputValue();
   const orders = data.orders
     .filter((order) => order.createdAt && todayInputValue(new Date(order.createdAt)) === today)
     .filter((order) => active === "ALL" || order.status === active);
+  const canCancel = currentUser?.role === "OWNER" || currentUser?.role === "MANAGER";
+
+  function cancelWithPin(orderId: string) {
+    const pin = window.prompt("請輸入 4 位數取消 PIN");
+    if (pin !== data.store.cancelPin) {
+      window.alert("PIN 錯誤，未取消訂單。");
+      return;
+    }
+    cancelOrder(orderId, "取消訂單");
+  }
 
   return (
     <section>
@@ -44,6 +54,7 @@ export function OrdersPage() {
               <span className={`status-pill ${order.status.toLowerCase()}`}>{statusLabel[order.status]} · {order.paidAt ? "已結帳" : "未結帳"}</span>
             </div>
             <p>{order.items.map((item) => `${item.productNameZhSnapshot} x${item.quantity}`).join("、")}</p>
+            {order.note && <p className="note-box">備註：{order.note}</p>}
             <div className="order-actions">
               <strong>{formatMoney(order.finalAmount)}</strong>
               <Link className="icon-link" to={`/orders/${order.id}`} title="查看">
@@ -56,8 +67,8 @@ export function OrdersPage() {
                   結帳
                 </Link>
               )}
-              {!["CANCELLED", "VOIDED"].includes(order.status) && (
-                <button className="small-button danger" onClick={() => cancelOrder(order.id, "取消訂單")}>
+              {canCancel && !["CANCELLED", "VOIDED"].includes(order.status) && (
+                <button className="small-button danger" onClick={() => cancelWithPin(order.id)}>
                   <XCircle size={16} />
                   取消
                 </button>

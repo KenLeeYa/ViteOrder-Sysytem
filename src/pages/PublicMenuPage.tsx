@@ -20,12 +20,12 @@ const noteSeparator = "、";
 export function PublicMenuPage() {
   const { data, createOrder } = useStore();
   const categories = data.categories.filter((category) => category.isActive).sort((a, b) => a.sortOrder - b.sortOrder);
+  const enabledOrderTypes: OrderType[] = data.store.enabledOrderTypes?.length ? data.store.enabledOrderTypes : ["DINE_IN", "TAKEOUT", "DELIVERY"];
   const [language, setLanguage] = useState<CustomerLanguage>("zh");
   const [categoryId, setCategoryId] = useState(categories[0]?.id || "");
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [orderType, setOrderType] = useState<OrderType>("DINE_IN");
+  const [orderType, setOrderType] = useState<OrderType>(enabledOrderTypes[0]);
   const [tableNo, setTableNo] = useState("A1");
-  const [customerName, setCustomerName] = useState("");
   const [note, setNote] = useState("");
   const [submittedNo, setSubmittedNo] = useState("");
   const [submittedOrderId, setSubmittedOrderId] = useState("");
@@ -42,6 +42,8 @@ export function PublicMenuPage() {
   );
   const submittedOrder = data.orders.find((order) => order.id === submittedOrderId);
   const isReady = submittedOrder?.status === "READY";
+  const pickupParts = submittedNo.split("-");
+  const pickupNo = pickupParts[pickupParts.length - 1] || submittedNo.slice(-4);
 
   useEffect(() => {
     if (!isReady || readyNotified) return;
@@ -67,14 +69,17 @@ export function PublicMenuPage() {
       const order = createOrder({
         orderType,
         source: "QR_MENU",
-        tableNo,
-        customerName,
+        tableNo: orderType === "DINE_IN" ? tableNo : undefined,
         note,
         items: cart.map((line) => ({ ...line, note: buildLineNote(line) })),
       });
       setSubmittedNo(order.orderNo);
       setSubmittedOrderId(order.id);
       setReadyNotified(false);
+      if (orderType === "TAKEOUT") {
+        const orderNoParts = order.orderNo.split("-");
+        window.alert(`取餐號碼：${orderNoParts[orderNoParts.length - 1] || order.orderNo}`);
+      }
       if ("Notification" in window && Notification.permission === "default") {
         void Notification.requestPermission();
       }
@@ -130,7 +135,7 @@ export function PublicMenuPage() {
           <h1>{data.store.name}</h1>
         </div>
       </header>
-      {submittedNo && <div className="success-banner">{text.success}: {submittedNo}. {text.successHint}</div>}
+      {submittedNo && <div className="success-banner">{text.success}: {submittedNo}{orderType === "TAKEOUT" ? ` · 取餐號碼 ${pickupNo}` : ""}. {text.successHint}</div>}
       {isReady && <div className="success-banner ready-banner">{text.ready}: {submittedNo}. {text.readyHint}</div>}
       <section className="public-body">
         <div>
@@ -141,7 +146,7 @@ export function PublicMenuPage() {
             </select>
           </label>
           <div className="segmented">
-            {(Object.keys(orderTypeI18n[language]) as OrderType[]).map((type) => (
+            {enabledOrderTypes.map((type) => (
               <button key={type} className={orderType === type ? "active" : ""} onClick={() => setOrderType(type)}>
                 {orderTypeI18n[language][type]}
               </button>
@@ -156,14 +161,14 @@ export function PublicMenuPage() {
           </div>
           <div className="menu-list">
             {products.map((product) => (
-              <article className="menu-item" key={product.id}>
+              <article className="menu-item clickable" key={product.id} onClick={() => add(product.id)}>
                 {product.imageUrl && <img src={product.imageUrl} alt={productName(product, language)} />}
                 <div>
                   <strong>{productName(product, language)}</strong>
                   {product.description && <span>{product.description}</span>}
                   <em>{formatMoney(product.price)}</em>
                 </div>
-                <button className="icon-button filled" title={text.add} onClick={() => add(product.id)}>
+                <button className="icon-button filled" title={text.add} onClick={(event) => { event.stopPropagation(); add(product.id); }}>
                   <Plus size={18} />
                 </button>
               </article>
@@ -175,8 +180,7 @@ export function PublicMenuPage() {
             <h2>{text.cart}</h2>
             <ShoppingBag size={20} />
           </div>
-          <label>{text.tableNo}<input value={tableNo} onChange={(event) => setTableNo(event.target.value)} /></label>
-          <label>{text.customerName}<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} /></label>
+          {orderType === "DINE_IN" && <label>{text.tableNo}<input value={tableNo} onChange={(event) => setTableNo(event.target.value)} /></label>}
           {cart.map((line) => {
             const product = data.products.find((candidate) => candidate.id === line.productId);
             if (!product) return null;
@@ -217,6 +221,13 @@ export function PublicMenuPage() {
             <Send size={18} />
             {text.submit}
           </button>
+          {submittedOrder && (
+            <div className="note-box">
+              <strong>#{submittedOrder.orderNo}</strong>
+              <p>{orderTypeI18n[language][submittedOrder.orderType]} · {submittedOrder.items.map((item) => `${item.productNameZhSnapshot} x${item.quantity}`).join("、")}</p>
+              {submittedOrder.note && <p>{submittedOrder.note}</p>}
+            </div>
+          )}
         </aside>
       </section>
     </main>

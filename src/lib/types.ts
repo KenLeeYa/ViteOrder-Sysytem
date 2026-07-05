@@ -10,13 +10,22 @@ export type OrderStatus =
   | "VOIDED";
 export type OrderType = "DINE_IN" | "TAKEOUT" | "DELIVERY";
 export type OrderSource = "STAFF" | "QR_MENU";
-export type PaymentMethod = "CASH" | "LINE_PAY" | "JKO_PAY" | "FOODPANDA" | "UBEREATS";
+export type PaymentMethod = string;
+
+export interface PaymentOption {
+  id: string;
+  label: string;
+  isActive: boolean;
+}
 
 export interface Store {
   id: string;
   name: string;
   timezone: string;
   currency: "TWD";
+  cancelPin: string;
+  enabledOrderTypes: OrderType[];
+  paymentMethods: PaymentOption[];
 }
 
 export interface User {

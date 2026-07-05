@@ -14,9 +14,10 @@ const noteSeparator = "、";
 export function PosPage() {
   const { data, createOrder } = useStore();
   const activeCategories = data.categories.filter((category) => category.isActive).sort((a, b) => a.sortOrder - b.sortOrder);
+  const enabledOrderTypes: OrderType[] = data.store.enabledOrderTypes?.length ? data.store.enabledOrderTypes : ["DINE_IN", "TAKEOUT", "DELIVERY"];
   const [language, setLanguage] = useState<PosLanguage>("zh");
   const [categoryId, setCategoryId] = useState(activeCategories[0]?.id || "");
-  const [orderType, setOrderType] = useState<OrderType>("TAKEOUT");
+  const [orderType, setOrderType] = useState<OrderType>(enabledOrderTypes.includes("TAKEOUT") ? "TAKEOUT" : enabledOrderTypes[0]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orderNote, setOrderNote] = useState("");
   const [submitError, setSubmitError] = useState("");
@@ -114,7 +115,7 @@ export function PosPage() {
           </label>
         </PageHeader>
         <div className="segmented">
-          {(Object.keys(orderTypeI18n[language]) as OrderType[]).map((type) => (
+          {enabledOrderTypes.map((type) => (
             <button key={type} className={orderType === type ? "active" : ""} onClick={() => setOrderType(type)}>
               {orderTypeI18n[language][type]}
             </button>

@@ -28,7 +28,7 @@ export function App() {
         <Route path="admin/products" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]}><ProductsAdminPage /></ProtectedRoute>} />
         <Route path="admin/product-notes" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]}><ProductNotesAdminPage /></ProtectedRoute>} />
         <Route path="admin/categories" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]}><CategoriesAdminPage /></ProtectedRoute>} />
-        <Route path="admin/settings" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]}><SettingsPage /></ProtectedRoute>} />
+        <Route path="admin/settings" element={<ProtectedRoute allowed={["OWNER"]}><SettingsPage /></ProtectedRoute>} />
       </Route>
     </Routes>
   );

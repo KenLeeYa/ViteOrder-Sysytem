@@ -2,7 +2,7 @@ import { CheckCircle2, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
-import { orderTypeLabel, paymentLabel, paymentMethods, statusLabel } from "../lib/labels";
+import { orderTypeLabel, paymentLabel, statusLabel } from "../lib/labels";
 import { cashChange, clampDiscount, formatMoney } from "../lib/money";
 import { useStore } from "../lib/store";
 import type { PaymentMethod } from "../lib/types";
@@ -16,11 +16,12 @@ const discountPresets = [
 
 export function OrderDetailPage() {
   const { id } = useParams();
-  const { data, checkoutOrder, cancelOrder } = useStore();
+  const { currentUser, data, checkoutOrder, cancelOrder } = useStore();
   const order = data.orders.find((candidate) => candidate.id === id);
   const navigate = useNavigate();
   const [discountAmount, setDiscountAmount] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+  const activePaymentMethods = (data.store.paymentMethods || []).filter((method) => method.isActive);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(activePaymentMethods[0]?.id || "CASH");
   const [receivedAmount, setReceivedAmount] = useState(order?.finalAmount || 0);
   const finalAmount = useMemo(() => (order ? order.totalAmount - clampDiscount(discountAmount, order.totalAmount) : 0), [discountAmount, order]);
 
@@ -36,6 +37,8 @@ export function OrderDetailPage() {
   const payment = data.payments.find((candidate) => candidate.orderId === order.id);
   const isCancelled = ["CANCELLED", "VOIDED"].includes(order.status);
   const isPaid = Boolean(order.paidAt);
+  const canCancel = currentUser?.role === "OWNER" || currentUser?.role === "MANAGER";
+  const paymentMethodLabel = (method: string) => data.store.paymentMethods?.find((item) => item.id === method)?.label || paymentLabel[method] || method;
 
   function applyDiscountRate(rate: number) {
     if (!order) return;
@@ -47,6 +50,16 @@ export function OrderDetailPage() {
   function completeCheckout() {
     checkoutOrder(order!.id, { discountAmount, paymentMethod, receivedAmount });
     navigate("/orders");
+  }
+
+  function cancelWithPin() {
+    if (!order) return;
+    const pin = window.prompt("請輸入 4 位數取消 PIN");
+    if (pin !== data.store.cancelPin) {
+      window.alert("PIN 錯誤，未取消訂單。");
+      return;
+    }
+    cancelOrder(order.id, "訂單取消");
   }
 
   return (
@@ -78,7 +91,7 @@ export function OrderDetailPage() {
           </div>
           {payment && (
             <p className="note-box">
-              付款：{paymentLabel[payment.method]}，收款 {formatMoney(payment.receivedAmount || payment.amount)}，找零 {formatMoney(payment.changeAmount || 0)}
+              付款：{paymentMethodLabel(payment.method)}，收款 {formatMoney(payment.receivedAmount || payment.amount)}，找零 {formatMoney(payment.changeAmount || 0)}
             </p>
           )}
         </div>
@@ -101,9 +114,9 @@ export function OrderDetailPage() {
                 <input type="number" min={0} max={order.totalAmount} value={discountAmount} onChange={(event) => setDiscountAmount(Number(event.target.value))} />
               </label>
               <div className="segmented wrap">
-                {paymentMethods.map((method) => (
-                  <button key={method} className={paymentMethod === method ? "active" : ""} onClick={() => setPaymentMethod(method)}>
-                    {paymentLabel[method]}
+                {activePaymentMethods.map((method) => (
+                  <button key={method.id} className={paymentMethod === method.id ? "active" : ""} onClick={() => setPaymentMethod(method.id)}>
+                    {method.label}
                   </button>
                 ))}
               </div>
@@ -124,8 +137,8 @@ export function OrderDetailPage() {
             </div>
           )}
           {isPaid && <p className="note-box">此訂單已完成結帳，廚房流程請至廚房看板操作。</p>}
-          {!["CANCELLED", "VOIDED"].includes(order.status) && (
-            <button className="danger-button wide" onClick={() => cancelOrder(order.id, "訂單取消")}>
+          {canCancel && !["CANCELLED", "VOIDED"].includes(order.status) && (
+            <button className="danger-button wide" onClick={cancelWithPin}>
               <XCircle size={17} />
               取消訂單
             </button>
