@@ -238,14 +238,10 @@ test.describe("mobile and tablet core flows", () => {
     await expect(page.getByTestId("reset-store-button")).toHaveCount(0);
 
     await page.goto("/reports/daily");
-    await expect(page.getByRole("combobox")).toHaveCount(0);
-    await expect(page.getByText("分店營收統計")).toHaveCount(0);
-    await expect(page.getByText("VietOrder 越式小館")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/pos$/);
 
     await page.goto("/reports/products");
-    await expect(page.getByRole("combobox")).toHaveCount(0);
-    await expect(page.getByText("分店銷售統計")).toHaveCount(0);
-    await expect(page.getByText("VietOrder 越式小館")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/pos$/);
   });
 
   test("headquarters reports show branch selector and note product mapping is grouped", async ({ page }) => {
@@ -300,5 +296,36 @@ test.describe("mobile and tablet core flows", () => {
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByTestId("delete-note-option-button").click();
     await expect(page.getByText("E2E Delete Note")).toHaveCount(0);
+  });
+
+  test("branch owner and manager cannot access headquarters reports", async ({ page }) => {
+    await page.goto("/login");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.locator("select").first().selectOption("store-vietorder-branch-1");
+    await page.locator("select").nth(1).selectOption("br01-owner@vietorder.local");
+    await page.getByRole("button", { name: "登入" }).click();
+
+    await expect(page.getByRole("link", { name: /日報/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /銷售統計/ })).toHaveCount(0);
+    await expect(page.getByText("總部設定")).toHaveCount(0);
+    await page.goto("/reports/daily");
+    await expect(page).toHaveURL(/\/pos$/);
+    await page.goto("/reports/products");
+    await expect(page).toHaveURL(/\/pos$/);
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: "登出" }).click();
+    await page.locator("select").first().selectOption("store-vietorder-branch-1");
+    await page.locator("select").nth(1).selectOption("br01-manager@vietorder.local");
+    await page.getByRole("button", { name: "登入" }).click();
+
+    await expect(page.getByRole("link", { name: /日報/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /銷售統計/ })).toHaveCount(0);
+    await expect(page.getByText("總部設定")).toHaveCount(0);
+    await page.goto("/reports/daily");
+    await expect(page).toHaveURL(/\/pos$/);
+    await page.goto("/reports/products");
+    await expect(page).toHaveURL(/\/pos$/);
   });
 });

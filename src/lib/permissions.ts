@@ -10,6 +10,10 @@ export function canManageHeadquarters(user: User | null | undefined, data: AppDa
   return user?.role === "OWNER" && isHeadquartersData(data);
 }
 
+export function canViewHeadquartersReports(user: User | null | undefined, data: AppData) {
+  return !!user && ["OWNER", "MANAGER"].includes(user.role) && isHeadquartersData(data);
+}
+
 export function canManageStoreSettings(user: User | null | undefined) {
   return user?.role === "OWNER";
 }

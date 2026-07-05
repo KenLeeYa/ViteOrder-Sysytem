@@ -523,7 +523,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         if (!response.ok) return;
-        const remote = enrichCatalogTranslations(await response.json() as AppData);
+        const remote = enrichCatalogTranslations(mergeSeedCatalog(migrateData(await response.json() as AppData)));
         if (cancelled) return;
         if (JSON.stringify(remote) !== JSON.stringify(latestDataRef.current)) {
           applyingRemoteRef.current = true;

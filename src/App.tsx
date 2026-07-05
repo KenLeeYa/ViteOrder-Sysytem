@@ -24,8 +24,8 @@ export function App() {
         <Route path="orders/:id" element={<ProtectedRoute allowed={["OWNER", "MANAGER", "STAFF"]}><OrderDetailPage /></ProtectedRoute>} />
         <Route path="kitchen" element={<ProtectedRoute allowed={["OWNER", "MANAGER", "STAFF", "KITCHEN"]}><KitchenPage /></ProtectedRoute>} />
         <Route path="dashboard" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]}><DashboardPage /></ProtectedRoute>} />
-        <Route path="reports/daily" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]}><DailyReportPage /></ProtectedRoute>} />
-        <Route path="reports/products" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]}><ProductReportPage /></ProtectedRoute>} />
+        <Route path="reports/daily" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]} headquartersOnly><DailyReportPage /></ProtectedRoute>} />
+        <Route path="reports/products" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]} headquartersOnly><ProductReportPage /></ProtectedRoute>} />
         <Route path="admin/products" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]}><ProductsAdminPage /></ProtectedRoute>} />
         <Route path="admin/product-notes" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]}><ProductNotesAdminPage /></ProtectedRoute>} />
         <Route path="admin/categories" element={<ProtectedRoute allowed={["OWNER", "MANAGER"]}><CategoriesAdminPage /></ProtectedRoute>} />

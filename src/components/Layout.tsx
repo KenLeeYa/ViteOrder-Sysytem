@@ -5,13 +5,13 @@ import { canManageHeadquarters } from "../lib/permissions";
 import { useStore } from "../lib/store";
 import type { Role } from "../lib/types";
 
-const navItems: Array<{ to: string; label: string; branchLabel?: string; icon: typeof ShoppingCart; roles: Role[] }> = [
+const navItems: Array<{ to: string; label: string; branchLabel?: string; icon: typeof ShoppingCart; roles: Role[]; headquartersOnly?: boolean }> = [
   { to: "/pos", label: "點餐", icon: ShoppingCart, roles: ["OWNER", "MANAGER", "STAFF"] },
   { to: "/orders", label: "訂單", icon: ClipboardList, roles: ["OWNER", "MANAGER", "STAFF"] },
   { to: "/kitchen", label: "廚房", icon: ChefHat, roles: ["OWNER", "MANAGER", "STAFF", "KITCHEN"] },
   { to: "/dashboard", label: "儀表板", icon: LayoutDashboard, roles: ["OWNER", "MANAGER"] },
-  { to: "/reports/daily", label: "日報", icon: BarChart3, roles: ["OWNER", "MANAGER"] },
-  { to: "/reports/products", label: "銷售統計", icon: BarChart3, roles: ["OWNER", "MANAGER"] },
+  { to: "/reports/daily", label: "日報", icon: BarChart3, roles: ["OWNER", "MANAGER"], headquartersOnly: true },
+  { to: "/reports/products", label: "銷售統計", icon: BarChart3, roles: ["OWNER", "MANAGER"], headquartersOnly: true },
   { to: "/admin/products", label: "商品", icon: Package, roles: ["OWNER", "MANAGER"] },
   { to: "/admin/product-notes", label: "註記", icon: MessageSquareText, roles: ["OWNER", "MANAGER"] },
   { to: "/admin/categories", label: "分類", icon: Tags, roles: ["OWNER", "MANAGER"] },
@@ -26,7 +26,7 @@ export function Layout() {
   if (isPublicMenu) return <Outlet />;
 
   const canManageHq = canManageHeadquarters(currentUser, data);
-  const visibleNav = navItems.filter((item) => currentUser && item.roles.includes(currentUser.role));
+  const visibleNav = navItems.filter((item) => currentUser && item.roles.includes(currentUser.role) && (!item.headquartersOnly || canManageHq));
 
   return (
     <div className="shell">

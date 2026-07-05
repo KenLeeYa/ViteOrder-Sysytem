@@ -2,7 +2,7 @@ import { Lock, RotateCcw } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { DEFAULT_PASSWORD } from "../lib/seed";
-import { useStore } from "../lib/store";
+import { isHeadquartersData, useStore } from "../lib/store";
 
 const demoUsers = [
   "hq-owner@vietorder.local",
@@ -14,7 +14,8 @@ const demoUsers = [
 export function LoginPage() {
   const { branches, currentUser, data, login, resetDemoData, selectedBranchId, selectBranch } = useStore();
   const activeBranches = branches.filter((branch) => branch.isActive);
-  const userOptions = data.users.filter((user) => user.isActive);
+  const isHeadquarters = isHeadquartersData(data);
+  const userOptions = data.users.filter((user) => user.isActive && (isHeadquarters || !user.email.toLowerCase().startsWith("hq-")));
   const [email, setEmail] = useState(userOptions[0]?.email || demoUsers[0]);
   const [password, setPassword] = useState(DEFAULT_PASSWORD);
   const [error, setError] = useState("");
