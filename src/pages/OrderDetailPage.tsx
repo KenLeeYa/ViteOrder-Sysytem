@@ -94,6 +94,7 @@ export function OrderDetailPage() {
               付款：{paymentMethodLabel(payment.method)}，收款 {formatMoney(payment.receivedAmount || payment.amount)}，找零 {formatMoney(payment.changeAmount || 0)}
             </p>
           )}
+          {!payment && order.requestedPaymentMethod && <p className="note-box">客戶選擇付款：{paymentMethodLabel(order.requestedPaymentMethod)}，待店員確認結帳。</p>}
         </div>
         <div className="panel">
           <h2>結帳</h2>

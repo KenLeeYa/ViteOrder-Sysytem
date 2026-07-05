@@ -91,6 +91,7 @@ interface StoreContextValue {
   login(email: string, password: string): Promise<boolean>;
   logout(): void;
   resetDemoData(): void;
+  requestCustomerPayment(orderId: string, paymentMethod: PaymentMethod): void;
   recordOnlinePayment(orderId: string, paymentMethod: PaymentMethod, referenceNo?: string): void;
   createOrder(input: CreateOrderInput): Order;
   updateOrderStatus(orderId: string, status: OrderStatus): void;
@@ -219,7 +220,9 @@ function migrateData(parsed: AppData) {
   store.paymentMethods = store.paymentMethods.map((method) => ({
     ...method,
     availableInPos: method.availableInPos ?? true,
-    availableInQr: method.availableInQr ?? Boolean(method.linkedPlatforms?.some((platform) => platform === "LINE_PAY" || platform === "JKO_PAY")),
+    availableInQr: method.id === "CASH" && (parsed.catalogVersion || 0) < 6
+      ? true
+      : method.availableInQr ?? (method.id === "CASH" || Boolean(method.linkedPlatforms?.some((platform) => platform === "LINE_PAY" || platform === "JKO_PAY"))),
   }));
   const legacyNotes = (parsed.productNoteOptions || []) as Array<ProductNoteOption & { productId?: string }>;
   if (!parsed.productNoteGroups && legacyNotes.some((note) => note.productId)) {
@@ -279,7 +282,7 @@ function migrateData(parsed: AppData) {
 
 function mergeSeedCatalog(data: AppData) {
   const seed = createSeedData();
-  const currentCatalogVersion = 5;
+  const currentCatalogVersion = 6;
 
   const legacyProductIds = new Set(["prod-chicken-pho", "prod-pork-rice", "prod-spring-roll", "prod-banh-mi", "prod-coffee"]);
   const legacyNoteIds = new Set(["note-spicy", "note-no-sprout", "note-no-lettuce", "note-no-cilantro"]);
@@ -548,6 +551,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem(SESSION_KEY);
       localStorage.setItem(storageKeyForBranch(selectedBranchId), JSON.stringify(seeded));
     },
+    requestCustomerPayment(orderId, paymentMethod) {
+      mutate((draft) => {
+        const order = draft.orders.find((candidate) => candidate.id === orderId);
+        if (!order || order.paidAt || ["CANCELLED", "VOIDED"].includes(order.status)) return;
+        order.requestedPaymentMethod = paymentMethod;
+        order.updatedAt = new Date().toISOString();
+        audit(draft, currentUser, "REQUEST_CUSTOMER_PAYMENT", "Order", order.id);
+      });
+    },
     recordOnlinePayment(orderId, paymentMethod, referenceNo) {
       mutate((draft) => {
         const order = draft.orders.find((candidate) => candidate.id === orderId);
@@ -555,6 +567,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const now = new Date().toISOString();
         order.discountAmount = 0;
         order.finalAmount = order.totalAmount;
+        order.requestedPaymentMethod = paymentMethod;
         order.paidAt = now;
         order.updatedAt = now;
         draft.payments.unshift({

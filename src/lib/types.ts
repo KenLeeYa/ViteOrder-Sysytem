@@ -175,6 +175,7 @@ export interface Order {
   createdByUserId?: string;
   paidByUserId?: string;
   paidAt?: string;
+  requestedPaymentMethod?: PaymentMethod;
   cancelledAt?: string;
   voidedAt?: string;
   items: OrderItem[];

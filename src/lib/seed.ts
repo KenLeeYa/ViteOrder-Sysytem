@@ -218,7 +218,7 @@ const seedProductNoteGroups: ProductNoteGroup[] = [
 
 export function createSeedData(): AppData {
   return {
-    catalogVersion: 5,
+    catalogVersion: 6,
     organization: {
       id: "org-vietorder-demo",
       name: "VietOrder 總部",
@@ -254,7 +254,7 @@ export function createSeedData(): AppData {
       cancelPin: "0000",
       enabledOrderTypes: ["DINE_IN", "TAKEOUT", "DELIVERY"],
       paymentMethods: [
-        { id: "CASH", label: "現金", isActive: true, availableInPos: true, availableInQr: false },
+        { id: "CASH", label: "現金", isActive: true, availableInPos: true, availableInQr: true },
         { id: "LINE_PAY", label: "LINE Pay", isActive: true, linkedPlatforms: ["LINE_PAY"], availableInPos: true, availableInQr: true },
         { id: "JKO_PAY", label: "街口支付", isActive: true, linkedPlatforms: ["JKO_PAY"], availableInPos: true, availableInQr: true },
         { id: "FOODPANDA", label: "熊貓", isActive: true, linkedPlatforms: ["FOODPANDA"], availableInPos: false, availableInQr: false },

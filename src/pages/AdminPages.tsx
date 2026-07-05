@@ -169,7 +169,7 @@ export function ProductsAdminPage() {
                   <div className="admin-list">
                     {categoryProducts.map((product) => (
                       <div className="admin-list-row product-admin-row" key={product.id}>
-                        {product.imageUrl && <img src={product.imageUrl} alt={product.nameZh} />}
+                        {product.imageUrl ? <img className="product-admin-thumb" src={product.imageUrl} alt={product.nameZh} /> : <div className="product-admin-thumb placeholder">{product.nameZh.slice(0, 1)}</div>}
                         <button className="row-main" type="button" onClick={() => startEditing(product)}>
                           <span>{product.nameZh}<em>{product.nameVi || product.nameEn || "尚未設定其他語系名稱"}</em></span>
                           <strong>{formatMoney(product.price)}</strong>

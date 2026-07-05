@@ -66,6 +66,7 @@ test.describe("mobile and tablet core flows", () => {
   test("public QR menu cards stay compact and online payment writes back", async ({ page }) => {
     await page.goto("/menu/store-vietorder-demo");
     await expect(page.locator(".menu-item").first()).toBeVisible();
+    await expect(page.locator(".flag-language-switch button")).toHaveCount(7);
     const cardMetrics = await page.locator(".menu-item").evaluateAll((items) => items.slice(0, 4).map((item) => {
       const rect = item.getBoundingClientRect();
       return { width: rect.width, height: rect.height };
@@ -80,6 +81,23 @@ test.describe("mobile and tablet core flows", () => {
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "LINE Pay" }).click();
     await expect(page.locator(".paid-hint")).toContainText("付款完成");
+  });
+
+  test("public QR cash payment remains pending for staff checkout", async ({ page }) => {
+    await page.goto("/menu/store-vietorder-demo");
+    await page.locator(".menu-item").first().click();
+    await page.locator(".public-cart .quick-notes button").first().click();
+    await page.locator(".public-cart .primary-button").click();
+    await expect(page.locator(".success-banner")).toContainText("訂單已送出");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "現金" }).click();
+    await expect(page.locator(".cash-hint")).toContainText("店員確認結帳");
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: "登入" }).click();
+    await page.goto("/orders");
+    await expect(page.locator(".order-card").first()).toContainText("客戶選擇付款：現金");
+    await expect(page.locator(".order-card").first()).toContainText("未結帳");
   });
 
   test("catalog upgrade repairs stale local data", async ({ page }) => {

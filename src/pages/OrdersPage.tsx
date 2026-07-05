@@ -22,6 +22,7 @@ export function OrdersPage() {
     .filter((order) => order.createdAt && todayInputValue(new Date(order.createdAt)) === today)
     .filter((order) => active === "ALL" || order.status === active);
   const canCancel = currentUser?.role === "OWNER" || currentUser?.role === "MANAGER" || currentUser?.role === "STAFF";
+  const paymentMethodLabel = (methodId?: string) => data.store.paymentMethods.find((method) => method.id === methodId)?.label || methodId || "";
 
   function cancelWithPin(orderId: string) {
     const pin = window.prompt("請輸入 4 位數取消 PIN");
@@ -54,6 +55,7 @@ export function OrdersPage() {
               <span className={`status-pill ${order.status.toLowerCase()}`}>{statusLabel[order.status]} · {order.paidAt ? "已結帳" : "未結帳"}</span>
             </div>
             <p>{order.items.map((item) => `${item.productNameZhSnapshot} x${item.quantity}`).join("、")}</p>
+            {!order.paidAt && order.requestedPaymentMethod && <p className="note-box">客戶選擇付款：{paymentMethodLabel(order.requestedPaymentMethod)}，待店員確認結帳。</p>}
             {order.note && <p className="note-box">備註：{order.note}</p>}
             <div className="order-actions">
               <strong>{formatMoney(order.finalAmount)}</strong>

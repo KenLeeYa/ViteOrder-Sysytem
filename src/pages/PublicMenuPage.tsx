@@ -18,7 +18,7 @@ type CartLine = { productId: string; quantity: number; note: string; noteOptionI
 const noteSeparator = "、";
 
 export function PublicMenuPage() {
-  const { data, createOrder, recordOnlinePayment } = useStore();
+  const { data, createOrder, recordOnlinePayment, requestCustomerPayment } = useStore();
   const categories = data.categories.filter((category) => category.isActive).sort((a, b) => a.sortOrder - b.sortOrder);
   const enabledOrderTypes: OrderType[] = data.store.enabledOrderTypes?.length ? data.store.enabledOrderTypes : ["DINE_IN", "TAKEOUT", "DELIVERY"];
   const [language, setLanguage] = useState<CustomerLanguage>("zh");
@@ -40,11 +40,7 @@ export function PublicMenuPage() {
     }, 0),
     [cart, data.productNoteOptions, data.products],
   );
-  const qrPaymentMethods = (data.store.paymentMethods || []).filter((method) =>
-    method.isActive
-    && method.availableInQr
-    && (method.linkedPlatforms || []).some((platform) => platform === "LINE_PAY" || platform === "JKO_PAY"),
-  );
+  const qrPaymentMethods = (data.store.paymentMethods || []).filter((method) => method.isActive && method.availableInQr);
   const submittedOrder = data.orders.find((order) => order.id === submittedOrderId);
   const isReady = submittedOrder?.status === "READY";
   const pickupParts = submittedNo.split("-");
@@ -89,7 +85,16 @@ export function PublicMenuPage() {
     return method.linkedPlatforms?.find((platform) => platform === "LINE_PAY" || platform === "JKO_PAY");
   }
 
-  function startMobilePayment(method: PaymentOption) {
+  function paymentMethodLabel(method: PaymentOption) {
+    return method.label;
+  }
+
+  function choosePayment(method: PaymentOption) {
+    if (method.id === "CASH") {
+      requestCustomerPayment(submittedOrderId, method.id);
+      window.alert("已選擇現金付款，請至櫃台由店員確認後結帳。");
+      return;
+    }
     const platform = mobilePaymentPlatform(method);
     if (!platform) return;
     const integration = data.integrations.find((item) => item.platform === platform);
@@ -133,6 +138,16 @@ export function PublicMenuPage() {
       setSubmitError(text.submitError);
     }
   }
+
+  const languageFlags: Record<CustomerLanguage, string> = {
+    zh: "🇹🇼",
+    en: "🇺🇸",
+    vi: "🇻🇳",
+    ja: "🇯🇵",
+    ko: "🇰🇷",
+    th: "🇹🇭",
+    ms: "🇲🇾",
+  };
 
   function productNoteGroups(productId: string) {
     return (data.productNoteGroups || [])
@@ -183,12 +198,13 @@ export function PublicMenuPage() {
       {isReady && <div className="success-banner ready-banner">{text.ready}: {submittedNo}. {text.readyHint}</div>}
       <section className="public-body">
         <div>
-          <label className="compact-field">
-            {text.language}
-            <select value={language} onChange={(event) => setLanguage(event.target.value as CustomerLanguage)}>
-              {customerLanguages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
-            </select>
-          </label>
+          <div className="flag-language-switch" aria-label={text.language}>
+            {customerLanguages.map((item) => (
+              <button key={item.code} type="button" className={language === item.code ? "active" : ""} title={item.label} aria-label={item.label} onClick={() => setLanguage(item.code)}>
+                <span>{languageFlags[item.code]}</span>
+              </button>
+            ))}
+          </div>
           <div className="segmented">
             {enabledOrderTypes.map((type) => (
               <button key={type} className={orderType === type ? "active" : ""} onClick={() => setOrderType(type)}>
@@ -269,15 +285,17 @@ export function PublicMenuPage() {
               <p>{orderTypeI18n[language][submittedOrder.orderType]} · {submittedOrder.items.map((item) => `${item.productNameZhSnapshot} x${item.quantity}`).join("、")}</p>
               <p>應付金額：{formatMoney(submittedOrder.finalAmount)}</p>
               {submittedOrder.note && <p>{submittedOrder.note}</p>}
-              {!submittedOrder.paidAt && qrPaymentMethods.length > 0 && (
-                <div className="mobile-payments">
+              {!submittedOrder.paidAt && !submittedOrder.requestedPaymentMethod && qrPaymentMethods.length > 0 && (
+                <div className="payment-choice-panel">
+                  <strong>請選擇付款方式</strong>
                   {qrPaymentMethods.map((method) => (
-                    <button className="secondary-button" type="button" key={method.id} onClick={() => startMobilePayment(method)}>
-                      {method.label}
+                    <button className={method.id === "CASH" ? "secondary-button" : "primary-button"} type="button" key={method.id} onClick={() => choosePayment(method)}>
+                      {paymentMethodLabel(method)}
                     </button>
                   ))}
                 </div>
               )}
+              {!submittedOrder.paidAt && submittedOrder.requestedPaymentMethod === "CASH" && <p className="cash-hint">已選擇現金付款，請由店員確認結帳。</p>}
               {submittedOrder.paidAt && <p className="paid-hint">付款完成，請保留此畫面。</p>}
             </div>
           )}

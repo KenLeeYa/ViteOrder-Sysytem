@@ -544,8 +544,23 @@ textarea {
   gap: 8px;
 }
 
+.payment-choice-panel {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.payment-choice-panel strong {
+  font-size: 0.95rem;
+}
+
 .paid-hint {
   color: #176445;
+  font-weight: 900;
+}
+
+.cash-hint {
+  color: #7d4d00;
   font-weight: 900;
 }
 
@@ -826,11 +841,20 @@ textarea {
   min-height: 72px;
 }
 
+.product-admin-thumb,
 .product-admin-row img {
   width: 54px;
   height: 48px;
   border-radius: 7px;
   object-fit: cover;
+}
+
+.product-admin-thumb.placeholder {
+  display: grid;
+  place-items: center;
+  background: #f3ecde;
+  color: #7d4d00;
+  font-weight: 900;
 }
 
 .product-admin-row .row-main {
@@ -843,11 +867,13 @@ textarea {
 .product-admin-row .row-main span {
   min-width: 0;
   overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .product-admin-row .row-main em {
   margin-top: 2px;
   overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .product-admin-row .row-main strong {
@@ -983,6 +1009,29 @@ textarea {
 .public-body {
   padding: 18px;
   align-items: start;
+}
+
+.flag-language-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.flag-language-switch button {
+  width: 46px;
+  height: 42px;
+  border: 1px solid #cabfaa;
+  border-radius: 8px;
+  background: #fffdf8;
+  display: grid;
+  place-items: center;
+  font-size: 1.45rem;
+}
+
+.flag-language-switch button.active {
+  border-color: #ad7f25;
+  background: #f0c35d;
 }
 
 .menu-item {
