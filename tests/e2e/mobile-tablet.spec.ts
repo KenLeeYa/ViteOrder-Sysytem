@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createSeedData } from "../../src/lib/seed";
 
 async function loginAsOwner(page: import("@playwright/test").Page) {
   await page.goto("/login");
@@ -60,5 +61,35 @@ test.describe("mobile and tablet core flows", () => {
     await page.locator(".public-cart .quick-notes button").first().click();
     await page.locator(".public-cart .primary-button").click();
     await expect(page.locator(".success-banner")).toContainText("訂單已送出");
+  });
+
+  test("catalog upgrade repairs stale local data", async ({ page }) => {
+    const staleData = createSeedData();
+    staleData.catalogVersion = 3;
+    staleData.integrations = [];
+    staleData.productNoteOptions = [];
+    staleData.productNoteGroups = [];
+    staleData.products = staleData.products.map((product) => ({ ...product, imageUrl: "" }));
+    staleData.store.paymentMethods = [{ id: "CASH", label: "現金", isActive: true }];
+
+    await page.goto("/login");
+    await page.evaluate((data) => {
+      localStorage.setItem("vietorder-data-v1", JSON.stringify(data));
+      localStorage.removeItem("vietorder-session");
+    }, staleData);
+    await page.reload();
+    await page.getByRole("button", { name: "登入" }).click();
+
+    await page.goto("/admin/product-notes");
+    await expect(page.getByText("河粉湯頭")).toBeVisible();
+    await expect(page.getByText("加麵").first()).toBeVisible();
+
+    await page.goto("/admin/products");
+    await expect(page.locator(".product-admin-row img").first()).toBeVisible();
+
+    await page.goto("/admin/settings");
+    await expect(page.getByRole("heading", { name: "結帳模組" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /LINE Pay/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /街口支付/ })).toBeVisible();
   });
 });

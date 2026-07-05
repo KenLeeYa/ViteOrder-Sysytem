@@ -134,21 +134,27 @@ function migrateData(parsed: AppData) {
   const integrationMap = new Map(seed.integrations.map((integration) => [integration.platform, integration]));
   (parsed.integrations || []).forEach((integration) => integrationMap.set(integration.platform, { ...integrationMap.get(integration.platform), ...integration }));
   const integrations = [...integrationMap.values()];
+  const platformDefaults = (methodId: string) => (
+    methodId === "FOODPANDA" ? ["FOODPANDA" as const]
+      : methodId === "UBEREATS" ? ["UBEREATS" as const]
+        : methodId === "LINE_PAY" ? ["LINE_PAY" as const]
+          : methodId === "JKO_PAY" ? ["JKO_PAY" as const]
+            : []
+  );
+  const paymentMethodMap = new Map(seed.store.paymentMethods.map((method) => [method.id, method]));
+  (parsed.store.paymentMethods || []).forEach((method) => {
+    paymentMethodMap.set(method.id, {
+      ...paymentMethodMap.get(method.id),
+      ...method,
+      linkedPlatforms: method.linkedPlatforms || platformDefaults(method.id),
+    });
+  });
   const store = {
     ...seed.store,
     ...parsed.store,
     cancelPin: parsed.store.cancelPin || seed.store.cancelPin,
     enabledOrderTypes: parsed.store.enabledOrderTypes || seed.store.enabledOrderTypes,
-    paymentMethods: (parsed.store.paymentMethods || seed.store.paymentMethods).map((method) => ({
-      ...method,
-      linkedPlatforms: method.linkedPlatforms || (
-        method.id === "FOODPANDA" ? ["FOODPANDA" as const]
-          : method.id === "UBEREATS" ? ["UBEREATS" as const]
-            : method.id === "LINE_PAY" ? ["LINE_PAY" as const]
-              : method.id === "JKO_PAY" ? ["JKO_PAY" as const]
-                : []
-      ),
-    })),
+    paymentMethods: [...paymentMethodMap.values()].map((method) => ({ ...method, linkedPlatforms: method.linkedPlatforms || platformDefaults(method.id) })),
   };
   const legacyNotes = (parsed.productNoteOptions || []) as Array<ProductNoteOption & { productId?: string }>;
   if (!parsed.productNoteGroups && legacyNotes.some((note) => note.productId)) {
@@ -208,24 +214,59 @@ function migrateData(parsed: AppData) {
 
 function mergeSeedCatalog(data: AppData) {
   const seed = createSeedData();
-  const currentCatalogVersion = 3;
-  if ((data.catalogVersion || 0) >= currentCatalogVersion) return data;
+  const currentCatalogVersion = 4;
 
   const legacyProductIds = new Set(["prod-chicken-pho", "prod-pork-rice", "prod-spring-roll", "prod-banh-mi", "prod-coffee"]);
   const legacyNoteIds = new Set(["note-spicy", "note-no-sprout", "note-no-lettuce", "note-no-cilantro"]);
   const legacyGroupIds = new Set(["group-pho-notes", "group-snack-notes"]);
-  const upsertById = <T extends { id: string }>(current: T[], incoming: T[]) => {
+  const includesAllIds = <T extends { id: string }>(current: T[], incoming: T[]) => {
+    const ids = new Set(current.map((item) => item.id));
+    return incoming.every((item) => ids.has(item.id));
+  };
+  const seedProductImagesComplete = seed.products.every((product) => {
+    if (!product.imageUrl) return true;
+    return Boolean((data.products || []).find((candidate) => candidate.id === product.id)?.imageUrl);
+  });
+  const needsSeedMerge = (data.catalogVersion || 0) < currentCatalogVersion
+    || !includesAllIds(data.categories || [], seed.categories)
+    || !includesAllIds(data.products || [], seed.products)
+    || !includesAllIds(data.productNoteOptions || [], seed.productNoteOptions)
+    || !includesAllIds(data.productNoteGroups || [], seed.productNoteGroups)
+    || !seedProductImagesComplete;
+
+  if (!needsSeedMerge) return { ...data, catalogVersion: currentCatalogVersion };
+
+  const union = <T,>(current: T[] = [], incoming: T[] = []) => [...new Set([...current, ...incoming])];
+  const mergeById = <T extends { id: string }>(current: T[], incoming: T[], merge: (current: T, incoming: T) => T) => {
     const map = new Map(current.map((item) => [item.id, item]));
-    incoming.forEach((item) => map.set(item.id, item));
+    incoming.forEach((item) => {
+      const existing = map.get(item.id);
+      map.set(item.id, existing ? merge(existing, item) : item);
+    });
     return [...map.values()];
   };
   return {
     ...data,
     catalogVersion: currentCatalogVersion,
-    categories: upsertById(data.categories || [], seed.categories),
-    products: upsertById((data.products || []).filter((product) => !legacyProductIds.has(product.id)), seed.products),
-    productNoteOptions: upsertById((data.productNoteOptions || []).filter((note) => !legacyNoteIds.has(note.id)), seed.productNoteOptions),
-    productNoteGroups: upsertById((data.productNoteGroups || []).filter((group) => !legacyGroupIds.has(group.id)), seed.productNoteGroups),
+    categories: mergeById(data.categories || [], seed.categories, (current, incoming) => ({ ...incoming, ...current })),
+    products: mergeById((data.products || []).filter((product) => !legacyProductIds.has(product.id)), seed.products, (current, incoming) => ({
+      ...incoming,
+      ...current,
+      imageUrl: current.imageUrl || incoming.imageUrl,
+    })),
+    productNoteOptions: mergeById((data.productNoteOptions || []).filter((note) => !legacyNoteIds.has(note.id)), seed.productNoteOptions, (current, incoming) => ({
+      ...incoming,
+      ...current,
+      priceDelta: current.priceDelta ?? incoming.priceDelta ?? 0,
+    })),
+    productNoteGroups: mergeById((data.productNoteGroups || []).filter((group) => !legacyGroupIds.has(group.id)), seed.productNoteGroups, (current, incoming) => ({
+      ...incoming,
+      ...current,
+      productIds: union(current.productIds, incoming.productIds),
+      noteOptionIds: union(current.noteOptionIds, incoming.noteOptionIds),
+      selectionMode: current.selectionMode || incoming.selectionMode,
+      isRequired: current.isRequired ?? incoming.isRequired,
+    })),
   };
 }
 
