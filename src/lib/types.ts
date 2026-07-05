@@ -17,6 +17,8 @@ export interface PaymentOption {
   label: string;
   isActive: boolean;
   linkedPlatforms?: IntegrationPlatform[];
+  availableInPos?: boolean;
+  availableInQr?: boolean;
 }
 
 export interface Organization {

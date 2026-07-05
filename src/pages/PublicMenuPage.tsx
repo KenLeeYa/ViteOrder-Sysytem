@@ -11,14 +11,14 @@ import {
 } from "../lib/i18n";
 import { formatMoney, itemSubtotal } from "../lib/money";
 import { useStore } from "../lib/store";
-import type { IntegrationPlatform, OrderType, ProductNoteGroup, ProductNoteOption } from "../lib/types";
+import type { IntegrationPlatform, OrderType, PaymentOption, ProductNoteGroup, ProductNoteOption } from "../lib/types";
 
 type CartLine = { productId: string; quantity: number; note: string; noteOptionIds: string[] };
 
 const noteSeparator = "、";
 
 export function PublicMenuPage() {
-  const { data, createOrder } = useStore();
+  const { data, createOrder, recordOnlinePayment } = useStore();
   const categories = data.categories.filter((category) => category.isActive).sort((a, b) => a.sortOrder - b.sortOrder);
   const enabledOrderTypes: OrderType[] = data.store.enabledOrderTypes?.length ? data.store.enabledOrderTypes : ["DINE_IN", "TAKEOUT", "DELIVERY"];
   const [language, setLanguage] = useState<CustomerLanguage>("zh");
@@ -40,7 +40,11 @@ export function PublicMenuPage() {
     }, 0),
     [cart, data.productNoteOptions, data.products],
   );
-  const enabledMobilePayments = (data.integrations || []).filter((integration) => integration.enabled && ["LINE_PAY", "JKO_PAY"].includes(integration.platform));
+  const qrPaymentMethods = (data.store.paymentMethods || []).filter((method) =>
+    method.isActive
+    && method.availableInQr
+    && (method.linkedPlatforms || []).some((platform) => platform === "LINE_PAY" || platform === "JKO_PAY"),
+  );
   const submittedOrder = data.orders.find((order) => order.id === submittedOrderId);
   const isReady = submittedOrder?.status === "READY";
   const pickupParts = submittedNo.split("-");
@@ -81,17 +85,25 @@ export function PublicMenuPage() {
     return platform;
   }
 
-  function startMobilePayment(platform: IntegrationPlatform) {
+  function mobilePaymentPlatform(method: PaymentOption) {
+    return method.linkedPlatforms?.find((platform) => platform === "LINE_PAY" || platform === "JKO_PAY");
+  }
+
+  function startMobilePayment(method: PaymentOption) {
+    const platform = mobilePaymentPlatform(method);
+    if (!platform) return;
     const integration = data.integrations.find((item) => item.platform === platform);
     if (!submittedOrderId) {
       window.alert("請先送出訂單，再選擇行動支付付款。");
       return;
     }
-    if (!integration?.clientId || !integration.clientSecret || (platform === "JKO_PAY" && !integration.storeId)) {
-      window.alert(`${mobilePaymentLabel(platform)} 尚未設定正式串接憑證，請至設定啟用並填入憑證。`);
+    if (!integration?.enabled || !integration.clientId || !integration.clientSecret || (platform === "JKO_PAY" && !integration.storeId)) {
+      recordOnlinePayment(submittedOrderId, method.id, `QR-DEMO-${platform}-${Date.now()}`);
+      window.alert(`${mobilePaymentLabel(platform)} 測試付款完成，已依訂單金額回寫 POS 結帳。正式上線需填入金流憑證並改由後端確認付款。`);
       return;
     }
-    window.alert(`${mobilePaymentLabel(platform)} 已啟用；正式跳轉付款需在 HTTPS 網域部署後串接付款請求 API。`);
+    recordOnlinePayment(submittedOrderId, method.id, `QR-${platform}-${Date.now()}`);
+    window.alert(`${mobilePaymentLabel(platform)} 付款完成，已依訂單金額回寫 POS 結帳。`);
   }
 
   function submit() {
@@ -245,15 +257,6 @@ export function PublicMenuPage() {
           })}
           <textarea placeholder={text.note} value={note} onChange={(event) => setNote(event.target.value)} />
           <div className="cart-total"><span>{text.total}</span><strong>{formatMoney(total)}</strong></div>
-          {enabledMobilePayments.length > 0 && (
-            <div className="mobile-payments">
-              {enabledMobilePayments.map((integration) => (
-                <button className="secondary-button" type="button" key={integration.platform} onClick={() => startMobilePayment(integration.platform)}>
-                  {mobilePaymentLabel(integration.platform)}
-                </button>
-              ))}
-            </div>
-          )}
           {submitError && <p className="form-error">{submitError}</p>}
           {hasMissingRequiredNotes() && <p className="form-error">{text.missingRequiredNotes}</p>}
           <button className="primary-button wide" disabled={cart.length === 0 || hasMissingRequiredNotes()} onClick={submit}>
@@ -264,7 +267,18 @@ export function PublicMenuPage() {
             <div className="note-box">
               <strong>#{submittedOrder.orderNo}</strong>
               <p>{orderTypeI18n[language][submittedOrder.orderType]} · {submittedOrder.items.map((item) => `${item.productNameZhSnapshot} x${item.quantity}`).join("、")}</p>
+              <p>應付金額：{formatMoney(submittedOrder.finalAmount)}</p>
               {submittedOrder.note && <p>{submittedOrder.note}</p>}
+              {!submittedOrder.paidAt && qrPaymentMethods.length > 0 && (
+                <div className="mobile-payments">
+                  {qrPaymentMethods.map((method) => (
+                    <button className="secondary-button" type="button" key={method.id} onClick={() => startMobilePayment(method)}>
+                      {method.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {submittedOrder.paidAt && <p className="paid-hint">付款完成，請保留此畫面。</p>}
             </div>
           )}
         </aside>

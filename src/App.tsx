@@ -18,6 +18,7 @@ export function App() {
         <Route index element={<Navigate to="/pos" replace />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="menu" element={<PublicMenuPage />} />
+        <Route path="menu/:branchId" element={<PublicMenuPage />} />
         <Route path="pos" element={<ProtectedRoute allowed={["OWNER", "MANAGER", "STAFF"]}><PosPage /></ProtectedRoute>} />
         <Route path="orders" element={<ProtectedRoute allowed={["OWNER", "MANAGER", "STAFF"]}><OrdersPage /></ProtectedRoute>} />
         <Route path="orders/:id" element={<ProtectedRoute allowed={["OWNER", "MANAGER", "STAFF"]}><OrderDetailPage /></ProtectedRoute>} />

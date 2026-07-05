@@ -63,6 +63,25 @@ test.describe("mobile and tablet core flows", () => {
     await expect(page.locator(".success-banner")).toContainText("訂單已送出");
   });
 
+  test("public QR menu cards stay compact and online payment writes back", async ({ page }) => {
+    await page.goto("/menu/store-vietorder-demo");
+    await expect(page.locator(".menu-item").first()).toBeVisible();
+    const cardMetrics = await page.locator(".menu-item").evaluateAll((items) => items.slice(0, 4).map((item) => {
+      const rect = item.getBoundingClientRect();
+      return { width: rect.width, height: rect.height };
+    }));
+    expect(Math.max(...cardMetrics.map((item) => item.width))).toBeLessThan(360);
+    expect(new Set(cardMetrics.map((item) => Math.round(item.height))).size).toBeLessThanOrEqual(1);
+
+    await page.locator(".menu-item").first().click();
+    await page.locator(".public-cart .quick-notes button").first().click();
+    await page.locator(".public-cart .primary-button").click();
+    await expect(page.locator(".success-banner")).toContainText("訂單已送出");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "LINE Pay" }).click();
+    await expect(page.locator(".paid-hint")).toContainText("付款完成");
+  });
+
   test("catalog upgrade repairs stale local data", async ({ page }) => {
     const staleData = createSeedData();
     staleData.catalogVersion = 3;
@@ -103,5 +122,24 @@ test.describe("mobile and tablet core flows", () => {
 
     await page.goto("/reports/products");
     await expect(page.getByRole("button", { name: "CSV" })).toBeVisible();
+  });
+
+  test("branch login keeps orders isolated", async ({ page }) => {
+    await page.goto("/login");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.getByLabel("門市").selectOption("store-vietorder-branch-1");
+    await page.getByRole("button", { name: "登入" }).click();
+    await page.locator(".product-card").first().click();
+    await page.locator(".cart-line .quick-notes button").first().click();
+    await page.locator(".cart-panel .primary-button").click();
+    await expect(page).toHaveURL(/\/orders\/order-/);
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: "登出" }).click();
+    await page.getByLabel("門市").selectOption("store-vietorder-demo");
+    await page.getByRole("button", { name: "登入" }).click();
+    await page.goto("/orders");
+    await expect(page.locator(".order-card")).toHaveCount(0);
   });
 });

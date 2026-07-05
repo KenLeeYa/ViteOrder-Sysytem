@@ -54,6 +54,22 @@ async function saveData(data) {
   await writeFile(dataFile, JSON.stringify(data), "utf8");
 }
 
+function branchDataFile(branchId) {
+  const safe = sanitizeId(branchId || "main");
+  return safe === "store-vietorder-demo" || safe === "main" ? dataFile : join(dataDir, `vietorder-data-${safe}.json`);
+}
+
+async function loadDataForRequest(request) {
+  const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
+  return JSON.parse(await readFile(branchDataFile(url.searchParams.get("branch")), "utf8"));
+}
+
+async function saveDataForRequest(request, data) {
+  const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
+  await mkdir(dataDir, { recursive: true });
+  await writeFile(branchDataFile(url.searchParams.get("branch")), JSON.stringify(data), "utf8");
+}
+
 function requestOrigin(request) {
   const protocol = request.headers["x-forwarded-proto"] || "http";
   return `${protocol}://${request.headers.host || `localhost:${port}`}`;
@@ -476,7 +492,7 @@ const server = createServer(async (request, response) => {
   if (request.url?.startsWith("/api/data")) {
     if (request.method === "GET") {
       try {
-        const body = await readFile(dataFile, "utf8");
+        const body = await readFile(branchDataFile(url.searchParams.get("branch")), "utf8");
         response.writeHead(200, {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store",
@@ -491,7 +507,7 @@ const server = createServer(async (request, response) => {
     if (request.method === "PUT") {
       try {
         const body = await readBody(request);
-        await saveData(JSON.parse(body));
+        await saveDataForRequest(request, JSON.parse(body));
         await sendJson(response, 200, { ok: true });
       } catch {
         await sendJson(response, 400, { error: "Invalid JSON" });

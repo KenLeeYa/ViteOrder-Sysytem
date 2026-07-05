@@ -177,7 +177,7 @@ export function PosPage() {
         {submitError && <p className="form-error">{submitError}</p>}
         {hasMissingRequiredNotes() && <p className="form-error">{text.missingRequiredNotes}</p>}
         <button className="primary-button wide" disabled={cart.length === 0 || hasMissingRequiredNotes()} onClick={submit}><Send size={18} />{text.submit}</button>
-        <a className="secondary-link" href="/menu" target="_blank" rel="noreferrer"><ShoppingBag size={16} />{text.openQr}</a>
+        <a className="secondary-link" href={`/menu/${data.store.id}`} target="_blank" rel="noreferrer"><ShoppingBag size={16} />{text.openQr}</a>
       </aside>
     </section>
   );

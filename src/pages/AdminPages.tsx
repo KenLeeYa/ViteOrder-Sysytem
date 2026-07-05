@@ -436,6 +436,8 @@ export function SettingsPage() {
       id: paymentEditing?.id,
       label: String(form.get("label") || ""),
       linkedPlatforms: form.getAll("linkedPlatforms").map(String) as IntegrationSetting["platform"][],
+      availableInPos: form.get("availableInPos") === "on",
+      availableInQr: form.get("availableInQr") === "on",
       isActive: form.get("isActive") === "on",
     });
     setPaymentEditing(null);
@@ -532,9 +534,14 @@ export function SettingsPage() {
             <legend>外送平台對應</legend>
             {[...deliveryPlatforms, ...mobilePayPlatforms].map((platform) => <label className="checkbox-line" key={platform}><input name="linkedPlatforms" type="checkbox" value={platform} defaultChecked={(paymentEditing?.linkedPlatforms || []).includes(platform)} />{integrationLabels[platform]}</label>)}
           </fieldset>
+          <fieldset className="check-grid">
+            <legend>顯示位置</legend>
+            <label className="checkbox-line"><input name="availableInPos" type="checkbox" defaultChecked={paymentEditing?.availableInPos ?? true} />POS 點餐結帳可用</label>
+            <label className="checkbox-line"><input name="availableInQr" type="checkbox" defaultChecked={paymentEditing?.availableInQr ?? false} />客戶 QR 付款可用</label>
+          </fieldset>
           <label className="checkbox-line"><input name="isActive" type="checkbox" defaultChecked={paymentEditing?.isActive ?? true} />啟用</label>
           <button className="primary-button" type="submit"><Save size={17} />儲存結帳模組</button>
-          <div className="chip-row">{(data.store.paymentMethods || []).map((method) => <button className="chip" type="button" key={method.id} onClick={() => setPaymentEditing(method)}>{method.label}{method.linkedPlatforms?.length ? ` · ${method.linkedPlatforms.map((platform) => integrationLabels[platform]).join(", ")}` : ""}{method.isActive ? "" : " · 停用"}</button>)}</div>
+          <div className="chip-row">{(data.store.paymentMethods || []).map((method) => <button className="chip" type="button" key={method.id} onClick={() => setPaymentEditing(method)}>{method.label}{method.linkedPlatforms?.length ? ` · ${method.linkedPlatforms.map((platform) => integrationLabels[platform]).join(", ")}` : ""} · {(method.availableInPos ?? true) ? "POS" : ""}{method.availableInQr ? " QR" : ""}{method.isActive ? "" : " · 停用"}</button>)}</div>
           {paymentEditing && <button className="danger-button" type="button" onClick={() => { deletePaymentMethod(paymentEditing.id); setPaymentEditing(null); }}>刪除結帳模組</button>}
         </form>
       </div>

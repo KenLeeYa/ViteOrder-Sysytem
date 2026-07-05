@@ -8,6 +8,9 @@ import { createSeedData } from "./seed";
 import type { AppData, Branch, Category, IntegrationSetting, Order, OrderItem, OrderStatus, OrderType, PaymentMethod, PaymentOption, Product, ProductNoteGroup, ProductNoteOption, Role, User } from "./types";
 
 const STORAGE_KEY = "vietorder-data-v1";
+const STORAGE_KEY_PREFIX = "vietorder-data-v1";
+const BRANCH_REGISTRY_KEY = "vietorder-branch-registry-v1";
+const SELECTED_BRANCH_KEY = "vietorder-selected-branch-id";
 const SESSION_KEY = "vietorder-session-user-id";
 const SYNC_ENDPOINT = "/api/data";
 
@@ -81,10 +84,14 @@ interface CreateOrderInput {
 
 interface StoreContextValue {
   data: AppData;
+  branches: Branch[];
+  selectedBranchId: string;
   currentUser: User | null;
+  selectBranch(branchId: string): void;
   login(email: string, password: string): Promise<boolean>;
   logout(): void;
   resetDemoData(): void;
+  recordOnlinePayment(orderId: string, paymentMethod: PaymentMethod, referenceNo?: string): void;
   createOrder(input: CreateOrderInput): Order;
   updateOrderStatus(orderId: string, status: OrderStatus): void;
   cancelOrder(orderId: string, reason?: string): void;
@@ -116,21 +123,74 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 
 const id = createId;
 
-function readInitialData() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return createSeedData();
+function storageKeyForBranch(branchId: string) {
+  return branchId === createSeedData().store.id ? STORAGE_KEY : `${STORAGE_KEY_PREFIX}-${branchId}`;
+}
+
+function sessionKeyForBranch(branchId: string) {
+  return `${SESSION_KEY}-${branchId}`;
+}
+
+function branchFromPath() {
+  const match = window.location.pathname.match(/^\/menu\/([^/]+)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+function defaultBranchRegistry() {
+  return createSeedData().branches;
+}
+
+function readBranchRegistry() {
+  const raw = localStorage.getItem(BRANCH_REGISTRY_KEY);
+  if (!raw) return defaultBranchRegistry();
+  try {
+    const parsed = JSON.parse(raw) as Branch[];
+    const map = new Map(defaultBranchRegistry().map((branch) => [branch.id, branch]));
+    parsed.forEach((branch) => map.set(branch.id, branch));
+    return [...map.values()];
+  } catch {
+    return defaultBranchRegistry();
+  }
+}
+
+function writeBranchRegistry(branches: Branch[]) {
+  localStorage.setItem(BRANCH_REGISTRY_KEY, JSON.stringify(branches));
+}
+
+function dataForBranch(branchId: string, branches = readBranchRegistry()) {
+  const seed = createSeedData();
+  const branch = branches.find((candidate) => candidate.id === branchId) || seed.branches[0];
+  return {
+    ...seed,
+    branches,
+    store: {
+      ...seed.store,
+      id: branch.id,
+      name: branch.name,
+    },
+    users: seed.users.map((user) => ({ ...user, storeId: branch.id })),
+    categories: seed.categories.map((category) => ({ ...category, storeId: branch.id })),
+    products: seed.products.map((product) => ({ ...product, storeId: branch.id })),
+    productNoteOptions: seed.productNoteOptions.map((note) => ({ ...note, storeId: branch.id })),
+    productNoteGroups: seed.productNoteGroups.map((group) => ({ ...group, storeId: branch.id })),
+  };
+}
+
+function readInitialData(branchId: string, branches = readBranchRegistry()) {
+  const raw = localStorage.getItem(storageKeyForBranch(branchId));
+  if (!raw) return dataForBranch(branchId, branches);
   try {
     const parsed = JSON.parse(raw) as AppData;
     return enrichCatalogTranslations(mergeSeedCatalog(migrateData(parsed)));
   } catch {
-    return createSeedData();
+    return dataForBranch(branchId, branches);
   }
 }
 
 function migrateData(parsed: AppData) {
   const seed = createSeedData();
   const organization = parsed.organization || seed.organization;
-  const branches = parsed.branches || seed.branches;
+  const branches = readBranchRegistry();
   const integrationMap = new Map(seed.integrations.map((integration) => [integration.platform, integration]));
   (parsed.integrations || []).forEach((integration) => integrationMap.set(integration.platform, { ...integrationMap.get(integration.platform), ...integration }));
   const integrations = [...integrationMap.values()];
@@ -156,6 +216,11 @@ function migrateData(parsed: AppData) {
     enabledOrderTypes: parsed.store.enabledOrderTypes || seed.store.enabledOrderTypes,
     paymentMethods: [...paymentMethodMap.values()].map((method) => ({ ...method, linkedPlatforms: method.linkedPlatforms || platformDefaults(method.id) })),
   };
+  store.paymentMethods = store.paymentMethods.map((method) => ({
+    ...method,
+    availableInPos: method.availableInPos ?? true,
+    availableInQr: method.availableInQr ?? Boolean(method.linkedPlatforms?.some((platform) => platform === "LINE_PAY" || platform === "JKO_PAY")),
+  }));
   const legacyNotes = (parsed.productNoteOptions || []) as Array<ProductNoteOption & { productId?: string }>;
   if (!parsed.productNoteGroups && legacyNotes.some((note) => note.productId)) {
     const noteByLabel = new Map<string, ProductNoteOption>();
@@ -214,7 +279,7 @@ function migrateData(parsed: AppData) {
 
 function mergeSeedCatalog(data: AppData) {
   const seed = createSeedData();
-  const currentCatalogVersion = 4;
+  const currentCatalogVersion = 5;
 
   const legacyProductIds = new Set(["prod-chicken-pho", "prod-pork-rice", "prod-spring-roll", "prod-banh-mi", "prod-coffee"]);
   const legacyNoteIds = new Set(["note-spicy", "note-no-sprout", "note-no-lettuce", "note-no-cilantro"]);
@@ -374,32 +439,38 @@ function enqueuePrintJob(data: AppData, order: Order, type: "KITCHEN_TICKET" | "
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [data, setData] = useState<AppData>(() => readInitialData());
-  const [currentUserId, setCurrentUserId] = useState<string | null>(() => localStorage.getItem(SESSION_KEY));
+  const initialBranches = readBranchRegistry();
+  const initialBranchId = branchFromPath() || localStorage.getItem(SELECTED_BRANCH_KEY) || initialBranches[0]?.id || createSeedData().store.id;
+  const [branches, setBranches] = useState<Branch[]>(initialBranches);
+  const [selectedBranchId, setSelectedBranchId] = useState(initialBranchId);
+  const [data, setData] = useState<AppData>(() => readInitialData(initialBranchId, initialBranches));
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() => localStorage.getItem(sessionKeyForBranch(initialBranchId)) || localStorage.getItem(SESSION_KEY));
   const latestDataRef = useRef(data);
   const syncReadyRef = useRef(false);
   const applyingRemoteRef = useRef(false);
   const currentUser = useMemo(() => data.users.find((user) => user.id === currentUserId) || null, [data.users, currentUserId]);
+  const syncEndpoint = `${SYNC_ENDPOINT}?branch=${encodeURIComponent(selectedBranchId)}`;
 
   useEffect(() => {
     latestDataRef.current = data;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(storageKeyForBranch(selectedBranchId), JSON.stringify(data));
     if (!syncReadyRef.current || applyingRemoteRef.current) return;
-    void fetch(SYNC_ENDPOINT, {
+    void fetch(syncEndpoint, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     }).catch(() => undefined);
-  }, [data]);
+  }, [data, selectedBranchId, syncEndpoint]);
 
   useEffect(() => {
     let cancelled = false;
+    syncReadyRef.current = false;
     async function pullRemoteData() {
       try {
-        const response = await fetch(SYNC_ENDPOINT, { cache: "no-store" });
+        const response = await fetch(syncEndpoint, { cache: "no-store" });
         if (response.status === 404) {
           syncReadyRef.current = true;
-          await fetch(SYNC_ENDPOINT, {
+          await fetch(syncEndpoint, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(latestDataRef.current),
@@ -428,7 +499,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, []);
+  }, [syncEndpoint]);
 
   function mutate(mutator: (draft: AppData) => void) {
     setData((current) => {
@@ -440,25 +511,66 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value: StoreContextValue = {
     data,
+    branches,
+    selectedBranchId,
     currentUser,
+    selectBranch(branchId) {
+      const nextBranches = readBranchRegistry();
+      const branch = nextBranches.find((candidate) => candidate.id === branchId) || nextBranches[0];
+      if (!branch) return;
+      setBranches(nextBranches);
+      setSelectedBranchId(branch.id);
+      localStorage.setItem(SELECTED_BRANCH_KEY, branch.id);
+      const nextData = readInitialData(branch.id, nextBranches);
+      latestDataRef.current = nextData;
+      setData(nextData);
+      setCurrentUserId(localStorage.getItem(sessionKeyForBranch(branch.id)));
+    },
     async login(email, password) {
       const passwordHash = await hashPassword(password);
       const user = data.users.find((candidate) => candidate.email.toLowerCase() === email.toLowerCase() && candidate.passwordHash === passwordHash && candidate.isActive);
       if (!user) return false;
       setCurrentUserId(user.id);
+      localStorage.setItem(sessionKeyForBranch(selectedBranchId), user.id);
       localStorage.setItem(SESSION_KEY, user.id);
       return true;
     },
     logout() {
       setCurrentUserId(null);
+      localStorage.removeItem(sessionKeyForBranch(selectedBranchId));
       localStorage.removeItem(SESSION_KEY);
     },
     resetDemoData() {
-      const seeded = createSeedData();
+      const seeded = dataForBranch(selectedBranchId, branches);
       setData(seeded);
       setCurrentUserId(null);
+      localStorage.removeItem(sessionKeyForBranch(selectedBranchId));
       localStorage.removeItem(SESSION_KEY);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+      localStorage.setItem(storageKeyForBranch(selectedBranchId), JSON.stringify(seeded));
+    },
+    recordOnlinePayment(orderId, paymentMethod, referenceNo) {
+      mutate((draft) => {
+        const order = draft.orders.find((candidate) => candidate.id === orderId);
+        if (!order || order.paidAt || ["CANCELLED", "VOIDED"].includes(order.status)) return;
+        const now = new Date().toISOString();
+        order.discountAmount = 0;
+        order.finalAmount = order.totalAmount;
+        order.paidAt = now;
+        order.updatedAt = now;
+        draft.payments.unshift({
+          id: id("payment"),
+          orderId: order.id,
+          method: paymentMethod,
+          amount: order.finalAmount,
+          receivedAmount: order.finalAmount,
+          changeAmount: 0,
+          referenceNo: referenceNo || `QR-${paymentMethod}-${Date.now()}`,
+          note: "QR 線上支付",
+          createdAt: now,
+        });
+        enqueuePrintJob(draft, order, "RECEIPT");
+        audit(draft, currentUser, "QR_ONLINE_PAYMENT", "Order", order.id);
+      });
     },
     createOrder(input) {
       const items: OrderItem[] = input.items.map((draftItem) => {
@@ -822,7 +934,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       mutate((draft) => {
         draft.store.paymentMethods ||= [];
         const existing = input.id ? draft.store.paymentMethods.find((method) => method.id === input.id) : undefined;
-        const next = { label: input.label.trim(), isActive: input.isActive ?? true, linkedPlatforms: input.linkedPlatforms || [] };
+        const next = {
+          label: input.label.trim(),
+          isActive: input.isActive ?? true,
+          linkedPlatforms: input.linkedPlatforms || [],
+          availableInPos: input.availableInPos ?? true,
+          availableInQr: input.availableInQr ?? false,
+        };
         if (existing) Object.assign(existing, next);
         else draft.store.paymentMethods.push({ id: id("pay"), ...next });
         audit(draft, currentUser, existing ? "UPDATE_PAYMENT_METHOD" : "CREATE_PAYMENT_METHOD", "PaymentMethod", existing?.id);
@@ -846,6 +964,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         };
         if (existing) Object.assign(existing, next);
         else draft.branches.push({ id: id("branch"), ...next });
+        const nextBranches = draft.branches;
+        writeBranchRegistry(nextBranches);
+        setBranches(nextBranches);
+        const branch = existing || draft.branches[draft.branches.length - 1];
+        if (branch && !localStorage.getItem(storageKeyForBranch(branch.id))) {
+          localStorage.setItem(storageKeyForBranch(branch.id), JSON.stringify(dataForBranch(branch.id, nextBranches)));
+        }
         audit(draft, currentUser, existing ? "UPDATE_BRANCH" : "CREATE_BRANCH", "Branch", existing?.id);
       });
     },
@@ -853,6 +978,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       mutate((draft) => {
         if (branchId === draft.store.id) return;
         draft.branches = (draft.branches || []).filter((branch) => branch.id !== branchId);
+        writeBranchRegistry(draft.branches);
+        setBranches(draft.branches);
         audit(draft, currentUser, "DELETE_BRANCH", "Branch", branchId);
       });
     },

@@ -1,5 +1,5 @@
 import { Lock, RotateCcw } from "lucide-react";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { DEFAULT_PASSWORD } from "../lib/seed";
 import { useStore } from "../lib/store";
@@ -12,11 +12,17 @@ const demoUsers = [
 ];
 
 export function LoginPage() {
-  const { currentUser, login, resetDemoData } = useStore();
-  const [email, setEmail] = useState(demoUsers[0]);
+  const { branches, currentUser, data, login, resetDemoData, selectedBranchId, selectBranch } = useStore();
+  const activeBranches = branches.filter((branch) => branch.isActive);
+  const userOptions = data.users.filter((user) => user.isActive);
+  const [email, setEmail] = useState(userOptions[0]?.email || demoUsers[0]);
   const [password, setPassword] = useState(DEFAULT_PASSWORD);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setEmail((current) => userOptions.some((user) => user.email === current) ? current : userOptions[0]?.email || demoUsers[0]);
+  }, [selectedBranchId, userOptions]);
 
   if (currentUser) return <Navigate to={currentUser.role === "KITCHEN" ? "/kitchen" : "/pos"} replace />;
 
@@ -46,10 +52,18 @@ export function LoginPage() {
           <span className="eyebrow">VietOrder Web POS</span>
           <h1>餐廳行動點餐系統</h1>
           <label>
+            門市
+            <select value={selectedBranchId} onChange={(event) => selectBranch(event.target.value)}>
+              {activeBranches.map((branch) => (
+                <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
             帳號
             <select value={email} onChange={(event) => setEmail(event.target.value)}>
-              {demoUsers.map((user) => (
-                <option key={user}>{user}</option>
+              {userOptions.map((user) => (
+                <option key={user.id} value={user.email}>{user.name} · {user.email}</option>
               ))}
             </select>
           </label>

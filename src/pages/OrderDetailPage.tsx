@@ -20,7 +20,7 @@ export function OrderDetailPage() {
   const order = data.orders.find((candidate) => candidate.id === id);
   const navigate = useNavigate();
   const [discountAmount, setDiscountAmount] = useState(0);
-  const activePaymentMethods = (data.store.paymentMethods || []).filter((method) => method.isActive);
+  const activePaymentMethods = (data.store.paymentMethods || []).filter((method) => method.isActive && method.availableInPos !== false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(activePaymentMethods[0]?.id || "CASH");
   const [receivedAmount, setReceivedAmount] = useState(order?.finalAmount || 0);
   const finalAmount = useMemo(() => (order ? order.totalAmount - clampDiscount(discountAmount, order.totalAmount) : 0), [discountAmount, order]);
