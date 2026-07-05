@@ -48,6 +48,7 @@ const productNoteOptionSchema = z.object({
   labelKo: z.string().optional(),
   labelTh: z.string().optional(),
   labelMs: z.string().optional(),
+  priceDelta: z.coerce.number().int(),
   sortOrder: z.coerce.number().int().min(0),
   isActive: z.boolean(),
 });
@@ -66,6 +67,7 @@ interface OrderDraftItem {
   productId: string;
   quantity: number;
   note?: string;
+  noteOptionIds?: string[];
 }
 
 interface CreateOrderInput {
@@ -135,7 +137,10 @@ function migrateData(parsed: AppData) {
     ...parsed.store,
     cancelPin: parsed.store.cancelPin || seed.store.cancelPin,
     enabledOrderTypes: parsed.store.enabledOrderTypes || seed.store.enabledOrderTypes,
-    paymentMethods: parsed.store.paymentMethods || seed.store.paymentMethods,
+    paymentMethods: (parsed.store.paymentMethods || seed.store.paymentMethods).map((method) => ({
+      ...method,
+      linkedPlatforms: method.linkedPlatforms || (method.id === "FOODPANDA" ? ["FOODPANDA" as const] : method.id === "UBEREATS" ? ["UBEREATS" as const] : []),
+    })),
   };
   const legacyNotes = (parsed.productNoteOptions || []) as Array<ProductNoteOption & { productId?: string }>;
   if (!parsed.productNoteGroups && legacyNotes.some((note) => note.productId)) {
@@ -149,6 +154,7 @@ function migrateData(parsed: AppData) {
           id: note.id || id("note"),
           storeId: parsed.store.id,
           label: key,
+          priceDelta: note.priceDelta ?? 0,
           sortOrder: note.sortOrder ?? index,
           isActive: note.isActive ?? true,
         });
@@ -194,7 +200,7 @@ function migrateData(parsed: AppData) {
 
 function mergeSeedCatalog(data: AppData) {
   const seed = createSeedData();
-  const currentCatalogVersion = 2;
+  const currentCatalogVersion = 3;
   if ((data.catalogVersion || 0) >= currentCatalogVersion) return data;
 
   const legacyProductIds = new Set(["prod-chicken-pho", "prod-pork-rice", "prod-spring-roll", "prod-banh-mi", "prod-coffee"]);
@@ -260,6 +266,7 @@ function enrichCatalogTranslations(data: AppData) {
         labelKo: note.labelKo || seedNote.labelKo,
         labelTh: note.labelTh || seedNote.labelTh,
         labelMs: note.labelMs || seedNote.labelMs,
+        priceDelta: note.priceDelta ?? seedNote.priceDelta ?? 0,
       };
     }),
     productNoteGroups: (data.productNoteGroups || []).map((group) => {
@@ -409,15 +416,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const product = data.products.find((candidate) => candidate.id === draftItem.productId);
         if (!product || !product.isActive) throw new Error("商品不存在或已停用");
         const quantity = Math.max(1, Math.trunc(draftItem.quantity));
+        const selectedNotes = (draftItem.noteOptionIds || [])
+          .map((noteId) => data.productNoteOptions.find((note) => note.id === noteId && note.isActive))
+          .filter(Boolean) as ProductNoteOption[];
+        const noteAdjustmentAmount = selectedNotes.reduce((sum, note) => sum + (note.priceDelta || 0), 0);
+        const unitPrice = Math.max(0, product.price + noteAdjustmentAmount);
         return {
           id: id("item"),
           productId: product.id,
           productNameZhSnapshot: product.nameZh,
           productNameViSnapshot: product.nameVi,
           productNameEnSnapshot: product.nameEn,
-          unitPrice: product.price,
+          baseUnitPrice: product.price,
+          unitPrice,
+          noteOptionIds: selectedNotes.map((note) => note.id),
+          noteAdjustmentAmount,
           quantity,
-          subtotal: itemSubtotal(product.price, quantity),
+          subtotal: itemSubtotal(unitPrice, quantity),
           note: draftItem.note?.trim() || undefined,
         };
       });
@@ -549,6 +564,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         labelKo: input.labelKo,
         labelTh: input.labelTh,
         labelMs: input.labelMs,
+        priceDelta: input.priceDelta ?? 0,
         sortOrder: input.sortOrder ?? 0,
         isActive: input.isActive ?? true,
       });
@@ -658,6 +674,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             labelKo: row.label_ko || undefined,
             labelTh: row.label_th || undefined,
             labelMs: row.label_ms || undefined,
+            priceDelta: Number(String(row.price_delta || row["金額"] || "0").replace(/[$,]/g, "")) || 0,
             sortOrder: Number(row.sort_order || index + 1),
             isActive: asBoolean(row.is_active, true),
           };
@@ -756,8 +773,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       mutate((draft) => {
         draft.store.paymentMethods ||= [];
         const existing = input.id ? draft.store.paymentMethods.find((method) => method.id === input.id) : undefined;
-        if (existing) Object.assign(existing, { label: input.label.trim(), isActive: input.isActive ?? true });
-        else draft.store.paymentMethods.push({ id: id("pay"), label: input.label.trim(), isActive: input.isActive ?? true });
+        const next = { label: input.label.trim(), isActive: input.isActive ?? true, linkedPlatforms: input.linkedPlatforms || [] };
+        if (existing) Object.assign(existing, next);
+        else draft.store.paymentMethods.push({ id: id("pay"), ...next });
         audit(draft, currentUser, existing ? "UPDATE_PAYMENT_METHOD" : "CREATE_PAYMENT_METHOD", "PaymentMethod", existing?.id);
       });
     },
@@ -816,6 +834,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     deleteUser(userId) {
       mutate((draft) => {
+        const target = draft.users.find((user) => user.id === userId);
+        if (target?.role === "OWNER" && draft.users.filter((user) => user.role === "OWNER" && user.isActive && user.id !== userId).length === 0) return;
         draft.users = draft.users.filter((user) => user.id !== userId);
         audit(draft, currentUser, "DELETE_USER", "User", userId);
       });

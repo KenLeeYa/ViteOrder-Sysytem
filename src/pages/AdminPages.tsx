@@ -1,4 +1,4 @@
-import { Download, Plus, Save, ToggleLeft, ToggleRight, Trash2, Upload } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, Plus, Save, ToggleLeft, ToggleRight, Trash2, Upload } from "lucide-react";
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import { PageHeader } from "../components/PageHeader";
 import { downloadText, noteExportRows, noteGroupExportRows, parseCsv, productExportRows, toCsv } from "../lib/catalogCsv";
@@ -12,6 +12,18 @@ async function readCsvRows(event: ChangeEvent<HTMLInputElement>) {
   event.target.value = "";
   if (!file) return [];
   return parseCsv(await file.text());
+}
+
+async function readImageDataUrl(event: ChangeEvent<HTMLInputElement>) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) return "";
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 }
 
 const integrationLabels: Record<IntegrationSetting["platform"], string> = {
@@ -33,7 +45,10 @@ export function ProductsAdminPage() {
   const { data, deleteProduct, importProductsFromRows, upsertProduct, toggleProduct } = useStore();
   const [editing, setEditing] = useState<Product | null>(null);
   const [categoryId, setCategoryId] = useState(data.categories[0]?.id || "");
+  const [imageUrl, setImageUrl] = useState("");
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(() => new Set(data.categories.map((category) => category.id)));
   const productImportRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const categories = data.categories.slice().sort((a, b) => a.sortOrder - b.sortOrder);
   const products = data.products.slice().sort((a, b) => a.sortOrder - b.sortOrder);
   const productsByCategory = categories.map((category) => ({
@@ -57,11 +72,12 @@ export function ProductsAdminPage() {
       mnemonicCode: String(form.get("mnemonicCode") || ""),
       description: String(form.get("description") || ""),
       price: Number(form.get("price")),
-      imageUrl: String(form.get("imageUrl") || ""),
+      imageUrl: imageUrl || String(form.get("imageUrl") || ""),
       sortOrder: Number(form.get("sortOrder") || 0),
       isActive: form.get("isActive") === "on",
     });
     setEditing(null);
+    setImageUrl("");
     event.currentTarget.reset();
   }
 
@@ -447,6 +463,7 @@ export function SettingsPage() {
     upsertPaymentMethod({
       id: paymentEditing?.id,
       label: String(form.get("label") || ""),
+      linkedPlatforms: form.getAll("linkedPlatforms").map(String) as IntegrationSetting["platform"][],
       isActive: form.get("isActive") === "on",
     });
     setPaymentEditing(null);
@@ -494,6 +511,8 @@ export function SettingsPage() {
       chainId: String(form.get("chainId") || "").trim() || undefined,
       storeId: String(form.get("storeId") || "").trim() || undefined,
       webhookSecret: String(form.get("webhookSecret") || "").trim() || undefined,
+      printConnectionMode: String(form.get("printConnectionMode") || "CLOUDPRNT") as IntegrationSetting["printConnectionMode"],
+      bluetoothDeviceName: String(form.get("bluetoothDeviceName") || "").trim() || undefined,
     });
   }
 
@@ -604,6 +623,17 @@ export function SettingsPage() {
                     {platform === "FOODPANDA" && <label>Chain ID<input name="chainId" defaultValue={integration.chainId || ""} /></label>}
                     <label>Store / Vendor ID<input name="storeId" defaultValue={integration.storeId || ""} /></label>
                     <label>Webhook Secret<input name="webhookSecret" type="password" defaultValue={integration.webhookSecret || ""} /></label>
+                  </>
+                )}
+                {platform === "MC_PRINT3" && (
+                  <>
+                    <label>列印連線模式
+                      <select name="printConnectionMode" defaultValue={integration.printConnectionMode || "CLOUDPRNT"}>
+                        <option value="CLOUDPRNT">CloudPRNT / LAN</option>
+                        <option value="BLUETOOTH_COMPANION">Bluetooth Companion / 平板手機藍芽</option>
+                      </select>
+                    </label>
+                    <label>藍芽裝置名稱<input name="bluetoothDeviceName" placeholder="mC-Print3-XXXXX" defaultValue={integration.bluetoothDeviceName || ""} /></label>
                   </>
                 )}
                 {platform === "MC_PRINT3" ? (

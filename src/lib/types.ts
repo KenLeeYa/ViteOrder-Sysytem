@@ -16,6 +16,7 @@ export interface PaymentOption {
   id: string;
   label: string;
   isActive: boolean;
+  linkedPlatforms?: IntegrationPlatform[];
 }
 
 export interface Organization {
@@ -41,6 +42,8 @@ export interface IntegrationSetting {
   chainId?: string;
   storeId?: string;
   webhookSecret?: string;
+  printConnectionMode?: "CLOUDPRNT" | "BLUETOOTH_COMPANION";
+  bluetoothDeviceName?: string;
   menuSyncEnabled: boolean;
   orderSyncEnabled: boolean;
 }
@@ -108,6 +111,7 @@ export interface ProductNoteOption {
   labelKo?: string;
   labelTh?: string;
   labelMs?: string;
+  priceDelta?: number;
   sortOrder: number;
   isActive: boolean;
 }
@@ -130,7 +134,10 @@ export interface OrderItem {
   productNameZhSnapshot: string;
   productNameViSnapshot?: string;
   productNameEnSnapshot?: string;
+  baseUnitPrice?: number;
   unitPrice: number;
+  noteOptionIds?: string[];
+  noteAdjustmentAmount?: number;
   quantity: number;
   subtotal: number;
   note?: string;
