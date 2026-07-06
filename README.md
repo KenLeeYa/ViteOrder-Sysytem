@@ -101,6 +101,7 @@ Phase 1 documentation:
 - [OpenAPI draft](docs/openapi.yaml)
 - [Phase 2 database setup](docs/PHASE2_DATABASE_SETUP.md)
 - [Phase 3 API scaffold](docs/PHASE3_API_SCAFFOLD.md)
+- [Phase 4-10 API foundation](docs/PHASE4_TO_10_API_FOUNDATION.md)
 
 依照 `docs/` 內的 PRD、API、資料庫與匯出規格建立的本機可測 MVP。
 

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const serverSource = () => readFileSync(join(process.cwd(), "server.mjs"), "utf8");
+const apiRuntimeSource = () => readFileSync(join(process.cwd(), "server", "apiRuntime.mjs"), "utf8");
 
 describe("backend API scaffold", () => {
   it("exposes the documented health, version, and SSE scaffold endpoints", () => {
@@ -33,5 +34,18 @@ describe("backend API scaffold", () => {
     expect(source).toContain('request.url?.startsWith("/api/print-jobs")');
     expect(source).toContain('url.pathname.startsWith("/api/cloudprnt")');
     expect(source).toContain('url.pathname.startsWith("/api/external/")');
+  });
+
+  it("connects the production API runtime before Phase 3 placeholders", () => {
+    const source = serverSource();
+    const runtime = apiRuntimeSource();
+
+    expect(source).toContain("createApiRuntime");
+    expect(source).toContain("productionApiRuntime(request, response, url)");
+    expect(runtime).toContain("/api/auth/login");
+    expect(runtime).toContain("/api/products");
+    expect(runtime).toContain("/api/orders");
+    expect(runtime).toContain("/api/reports/daily");
+    expect(runtime).toContain("idempotency");
   });
 });

@@ -60,7 +60,7 @@ $env:DATABASE_URL="postgresql://vietorder:change-me@localhost:55432/vietorder"
 npm run prisma:seed
 ```
 
-The seed intentionally does not create staff login users. Authentication and password hashing are planned for Phase 4.
+The seed now creates demo login users for the Phase 4-10 API foundation. See `docs/PHASE4_TO_10_API_FOUNDATION.md` for the account list and default password.
 
 ## Backup
 

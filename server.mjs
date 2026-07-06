@@ -3,6 +3,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { createApiRuntime } from "./server/apiRuntime.mjs";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const distDir = join(root, "dist");
@@ -152,6 +153,7 @@ function hasJsonContentType(request) {
 }
 
 async function readJsonApiBody(request) {
+  if (request.cachedJsonBody !== undefined) return request.cachedJsonBody;
   const contentLength = Number(request.headers["content-length"] || 0);
   const hasBody = contentLength > 0 || Boolean(request.headers["transfer-encoding"]);
   if (JSON_BODY_METHODS.has(request.method || "") && hasBody && !hasJsonContentType(request)) {
@@ -160,7 +162,8 @@ async function readJsonApiBody(request) {
     throw error;
   }
   try {
-    return await readJsonBody(request);
+    request.cachedJsonBody = await readJsonBody(request);
+    return request.cachedJsonBody;
   } catch (error) {
     if (error?.statusCode) throw error;
     const apiError = new Error("Invalid JSON");
@@ -175,10 +178,11 @@ async function sendJson(request, response, status, body) {
     "Cache-Control": "no-store",
   }));
   response.end(JSON.stringify(body));
+  return true;
 }
 
 async function sendApiResponse(request, response, status, body = {}) {
-  await sendJson(request, response, status, {
+  return sendJson(request, response, status, {
     requestId: request.requestId || "unknown",
     ...body,
   });
@@ -191,7 +195,7 @@ async function sendApiError(request, response, status, code, message, details) {
     requestId: request.requestId || "unknown",
   };
   if (details !== undefined) error.details = details;
-  await sendJson(request, response, status, { error });
+  return sendJson(request, response, status, { error });
 }
 
 async function sendApiOptions(request, response) {
@@ -215,6 +219,7 @@ async function sendText(request, response, status, body, contentType = "text/pla
     "Cache-Control": "no-store",
   }));
   response.end(body);
+  return true;
 }
 
 async function loadData() {
@@ -512,6 +517,8 @@ async function handleApiScaffold(request, response, url) {
     return true;
   }
 
+  if (await productionApiRuntime(request, response, url)) return true;
+
   if (url.pathname === "/api/health" && request.method === "GET") {
     await sendApiResponse(request, response, 200, {
       ok: true,
@@ -567,6 +574,14 @@ async function handleApiScaffold(request, response, url) {
 
   return false;
 }
+
+const productionApiRuntime = createApiRuntime({
+  sendApiError,
+  sendApiResponse,
+  readJsonApiBody,
+  sendJson,
+  logSecurityEvent,
+});
 
 async function serveStatic(request, response) {
   const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
