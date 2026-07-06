@@ -2,9 +2,9 @@
 
 ## Scope
 
-This is a Phase 1 schema specification only. Do not create `prisma/schema.prisma` until Phase 2 is explicitly approved.
+This started as the Phase 1 schema specification. Phase 2 implements it in `prisma/schema.prisma` with PostgreSQL migrations.
 
-Use Prisma in Phase 2 unless a strong implementation reason appears.
+Prisma is the selected ORM for the first production database migration.
 
 ## Multi-Tenant Rules
 
@@ -382,4 +382,3 @@ Secrets must be stored securely and never exposed to the frontend.
 - `idempotency_keys(branch_id, key)`
 - `print_jobs(branch_id, status)`
 - `order_events(branch_id, created_at)`
-

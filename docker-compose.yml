@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vietorder-postgres
+    environment:
+      POSTGRES_DB: vietorder
+      POSTGRES_USER: vietorder
+      POSTGRES_PASSWORD: change-me
+    ports:
+      - "55432:5432"
+    volumes:
+      - vietorder_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vietorder -d vietorder"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: vietorder-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - vietorder_redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+
+volumes:
+  vietorder_postgres_data:
+  vietorder_redis_data:

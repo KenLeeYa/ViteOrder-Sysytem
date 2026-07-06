@@ -81,7 +81,7 @@ Do not store real secrets in `.env.example`. Future LAN API mode should support 
 ```env
 VITE_DATA_MODE=api
 VITE_API_BASE_URL=http://localhost:4175
-DATABASE_URL=postgresql://vietorder:change-me@localhost:5432/vietorder
+DATABASE_URL=postgresql://vietorder:change-me@localhost:55432/vietorder
 SESSION_SECRET=change-me
 CORS_ORIGIN=http://localhost:5173
 LAN_ALLOWED_CIDR=192.168.0.0/16
@@ -125,4 +125,3 @@ Future minimum services:
 - `api`, only if backend is containerized
 
 Use named volumes and demo credentials only. Production credentials must be changed.
-

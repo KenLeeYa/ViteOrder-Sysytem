@@ -16,6 +16,11 @@
     "test:e2e": "playwright test",
     "verify": "npm run typecheck && npm run test && npm run build",
     "audit:moderate": "npm audit --audit-level=moderate",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:seed": "prisma db seed",
     "cap:sync": "npm run build && cap sync",
     "cap:sync:android": "npm run build && cap sync android",
     "cap:open:android": "cap open android"
@@ -23,6 +28,7 @@
   "dependencies": {
     "@capacitor/android": "^8.4.1",
     "@capacitor/core": "^8.4.1",
+    "@prisma/client": "^6.19.3",
     "@vitejs/plugin-react": "^5.0.0",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
@@ -37,6 +43,7 @@
     "@types/node": "^26.1.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "prisma": "^6.19.3",
     "typescript": "^5.7.0",
     "vitest": "^4.1.9",
     "wait-on": "^9.0.10"

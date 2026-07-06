@@ -99,6 +99,7 @@ Phase 1 documentation:
 - [Backup and disaster recovery runbook](docs/BACKUP_DR_RUNBOOK.md)
 - [Printer and notification architecture](docs/PRINTER_NOTIFICATION_ARCHITECTURE.md)
 - [OpenAPI draft](docs/openapi.yaml)
+- [Phase 2 database setup](docs/PHASE2_DATABASE_SETUP.md)
 
 依照 `docs/` 內的 PRD、API、資料庫與匯出規格建立的本機可測 MVP。
 
