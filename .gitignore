@@ -6,6 +6,8 @@ test-results/
 playwright-report/
 blob-report/
 feature_scan_output.json
+ichef_feature_scan.json
+ichef_feature_scan.sanitized.json
 *.har
 *.sanitized.har
 storageState.json
