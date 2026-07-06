@@ -1,0 +1,528 @@
+openapi: 3.1.0
+info:
+  title: VietOrder API
+  version: 0.1.0-phase1-spec
+  description: Phase 1 API architecture specification for LAN-first and SaaS-ready VietOrder.
+servers:
+  - url: http://localhost:4175
+    description: Local LAN development
+  - url: https://api.example.com
+    description: Future SaaS production placeholder
+security:
+  - cookieAuth: []
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: vietorder_session
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            requestId:
+              type: string
+    OrderStatus:
+      type: string
+      enum: [DRAFT, PENDING, ACCEPTED, PREPARING, READY, PAID, CANCELLED, VOIDED]
+    OrderType:
+      type: string
+      enum: [DINE_IN, TAKEOUT, DELIVERY]
+    OrderSource:
+      type: string
+      enum: [STAFF, QR_MENU, FOODPANDA, UBEREATS, OTHER_EXTERNAL]
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      security: []
+      responses:
+        "200":
+          description: OK
+  /api/version:
+    get:
+      summary: API version
+      security: []
+      responses:
+        "200":
+          description: OK
+  /api/auth/login:
+    post:
+      summary: Login
+      security: []
+      responses:
+        "200":
+          description: Authenticated
+        "401":
+          description: Invalid credentials
+  /api/auth/logout:
+    post:
+      summary: Logout
+      responses:
+        "204":
+          description: Logged out
+  /api/auth/session:
+    get:
+      summary: Current session
+      responses:
+        "200":
+          description: Session
+        "401":
+          description: Unauthenticated
+  /api/auth/change-password:
+    post:
+      summary: Change password, future
+      responses:
+        "204":
+          description: Changed
+  /api/organizations/current:
+    get:
+      summary: Current organization
+      responses:
+        "200":
+          description: Organization
+  /api/branches:
+    get:
+      summary: List authorized branches
+      responses:
+        "200":
+          description: Branch list
+    post:
+      summary: Create branch
+      responses:
+        "201":
+          description: Created
+  /api/branches/{id}:
+    patch:
+      summary: Update branch
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+    delete:
+      summary: Soft delete branch
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+  /api/users:
+    get:
+      summary: List users
+      responses:
+        "200":
+          description: User list
+    post:
+      summary: Create user
+      responses:
+        "201":
+          description: Created
+  /api/users/{id}:
+    patch:
+      summary: Update user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+  /api/users/{id}/disable:
+    post:
+      summary: Disable user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Disabled
+  /api/users/{id}/branch-roles:
+    put:
+      summary: Replace user branch roles
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+  /api/roles:
+    get:
+      summary: List roles
+      responses:
+        "200":
+          description: Role list
+  /api/products:
+    get:
+      summary: List products
+      responses:
+        "200":
+          description: Product list
+    post:
+      summary: Create product
+      responses:
+        "201":
+          description: Created
+  /api/products/{id}:
+    patch:
+      summary: Update product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+    delete:
+      summary: Delete or deactivate product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+  /api/categories:
+    get:
+      summary: List categories
+      responses:
+        "200":
+          description: Category list
+    post:
+      summary: Create category
+      responses:
+        "201":
+          description: Created
+  /api/categories/{id}:
+    patch:
+      summary: Update category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+    delete:
+      summary: Delete or deactivate category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+  /api/modifier-groups:
+    get:
+      summary: List modifier groups
+      responses:
+        "200":
+          description: Modifier group list
+    post:
+      summary: Create modifier group
+      responses:
+        "201":
+          description: Created
+  /api/modifier-groups/{id}:
+    patch:
+      summary: Update modifier group
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+    delete:
+      summary: Delete modifier group
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+  /api/modifier-items:
+    get:
+      summary: List modifier items
+      responses:
+        "200":
+          description: Modifier item list
+    post:
+      summary: Create modifier item
+      responses:
+        "201":
+          description: Created
+  /api/modifier-items/{id}:
+    patch:
+      summary: Update modifier item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+    delete:
+      summary: Delete modifier item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+  /api/orders:
+    get:
+      summary: List orders
+      responses:
+        "200":
+          description: Order list
+    post:
+      summary: Create order
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Created
+        "409":
+          description: Conflicting idempotency key
+  /api/orders/{id}:
+    get:
+      summary: Get order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Order
+  /api/orders/{id}/status:
+    patch:
+      summary: Update order status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+  /api/orders/{id}/checkout:
+    post:
+      summary: Checkout order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paid
+  /api/orders/{id}/cancel:
+    post:
+      summary: Cancel pending order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cancelled
+  /api/orders/{id}/void:
+    post:
+      summary: Void completed order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Voided
+  /api/kitchen/orders:
+    get:
+      summary: Kitchen board orders
+      responses:
+        "200":
+          description: Kitchen order list
+  /api/kitchen/orders/{id}/status:
+    patch:
+      summary: Update kitchen order status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+  /api/reports/daily:
+    get:
+      summary: Daily report
+      responses:
+        "200":
+          description: Daily report
+  /api/reports/products:
+    get:
+      summary: Product sales report
+      responses:
+        "200":
+          description: Product report
+  /api/reports/daily.csv:
+    get:
+      summary: Daily report CSV
+      responses:
+        "200":
+          description: CSV
+  /api/reports/products.csv:
+    get:
+      summary: Product report CSV
+      responses:
+        "200":
+          description: CSV
+  /api/events:
+    get:
+      summary: SSE event stream
+      responses:
+        "200":
+          description: Event stream
+  /api/print-jobs:
+    get:
+      summary: List print jobs
+      responses:
+        "200":
+          description: Print job list
+  /api/print-jobs/{id}:
+    patch:
+      summary: Update print job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+  /api/cloudprnt:
+    get:
+      summary: CloudPRNT poll
+      responses:
+        "200":
+          description: CloudPRNT response
+    post:
+      summary: CloudPRNT callback
+      responses:
+        "200":
+          description: Accepted
+  /api/cloudprnt/job/{id}:
+    delete:
+      summary: CloudPRNT job complete/delete callback
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Done
+  /api/sync/orders:
+    post:
+      summary: Sync offline orders
+      responses:
+        "200":
+          description: Sync result
+  /api/sync/status:
+    get:
+      summary: Sync status
+      responses:
+        "200":
+          description: Sync status
+  /api/sync/retry:
+    post:
+      summary: Retry failed sync
+      responses:
+        "200":
+          description: Retry accepted
+  /api/public/menu:
+    get:
+      summary: Public QR menu
+      security: []
+      responses:
+        "200":
+          description: Menu
+  /api/public/orders:
+    post:
+      summary: Public QR order
+      security: []
+      responses:
+        "201":
+          description: Created
+  /api/public/orders/{trackingToken}:
+    get:
+      summary: Public order tracking
+      security: []
+      parameters:
+        - name: trackingToken
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tracking status

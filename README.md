@@ -81,6 +81,25 @@ cd android
 
 More details are in [docs/BUILD_AND_APP_PACKAGING.md](docs/BUILD_AND_APP_PACKAGING.md).
 
+## LAN-first, SaaS-ready Architecture
+
+The next architecture direction is documented before implementation so the current POS, QR menu, kitchen board, LAN mode, and demo/local mode can be protected during migration.
+
+Phase 1 documentation:
+
+- [SaaS architecture](docs/SAAS_ARCHITECTURE.md)
+- [LAN-first production mode](docs/LAN_FIRST_PRODUCTION_MODE.md)
+- [Multi-tenant database schema plan](docs/DATABASE_MULTI_TENANT_SCHEMA.md)
+- [API security requirements](docs/API_SECURITY_REQUIREMENTS.md)
+- [OWASP security mapping](docs/SECURITY_OWASP_MAPPING.md)
+- [ASVS checklist](docs/ASVS_CHECKLIST.md)
+- [Offline sync and idempotency](docs/OFFLINE_SYNC_AND_IDEMPOTENCY.md)
+- [Realtime SSE design](docs/REALTIME_SYNC_SSE.md)
+- [LAN/SaaS deployment plan](docs/DEPLOYMENT_LAN_AND_SAAS.md)
+- [Backup and disaster recovery runbook](docs/BACKUP_DR_RUNBOOK.md)
+- [Printer and notification architecture](docs/PRINTER_NOTIFICATION_ARCHITECTURE.md)
+- [OpenAPI draft](docs/openapi.yaml)
+
 依照 `docs/` 內的 PRD、API、資料庫與匯出規格建立的本機可測 MVP。
 
 ## 本機測試
