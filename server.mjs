@@ -15,6 +15,8 @@ const MAX_REQUEST_BODY_BYTES = Number(process.env.VIETORDER_MAX_BODY_BYTES || 2_
 const RATE_LIMIT_WINDOW_MS = Number(process.env.VIETORDER_RATE_LIMIT_WINDOW_MS || 60_000);
 const RATE_LIMIT_MAX = Number(process.env.VIETORDER_RATE_LIMIT_MAX || 180);
 const ALLOW_UNSIGNED_WEBHOOKS = process.env.VIETORDER_ALLOW_UNSIGNED_WEBHOOKS === "true";
+const API_VERSION = process.env.VIETORDER_API_VERSION || "0.1.0-phase3-scaffold";
+const JSON_BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
 const rateBuckets = new Map();
 
 const contentTypes = {
@@ -57,7 +59,30 @@ function securityHeaders(request) {
 }
 
 function withSecurityHeaders(request, headers = {}) {
-  return { ...securityHeaders(request), ...headers };
+  return { ...securityHeaders(request), ...corsHeaders(request), ...headers };
+}
+
+function allowedCorsOrigins(request) {
+  return new Set([
+    requestOrigin(request),
+    process.env.APP_URL,
+    ...(process.env.CORS_ORIGIN || "").split(","),
+  ].filter(Boolean).map((origin) => origin.trim()));
+}
+
+function corsHeaders(request) {
+  const origin = request.headers.origin;
+  if (!origin || !allowedCorsOrigins(request).has(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin",
+  };
+}
+
+function isCorsOriginAllowed(request) {
+  const origin = request.headers.origin;
+  return !origin || allowedCorsOrigins(request).has(origin);
 }
 
 function clientIp(request) {
@@ -67,6 +92,7 @@ function clientIp(request) {
 function logSecurityEvent(request, event, details = {}) {
   console.warn(JSON.stringify({
     level: "warn",
+    requestId: request.requestId || "unknown",
     event,
     ip: clientIp(request),
     method: request.method,
@@ -120,12 +146,67 @@ async function readJsonBody(request) {
   return body ? JSON.parse(body) : {};
 }
 
+function hasJsonContentType(request) {
+  const contentType = String(request.headers["content-type"] || "").toLowerCase();
+  return contentType.includes("application/json") || contentType.includes("+json");
+}
+
+async function readJsonApiBody(request) {
+  const contentLength = Number(request.headers["content-length"] || 0);
+  const hasBody = contentLength > 0 || Boolean(request.headers["transfer-encoding"]);
+  if (JSON_BODY_METHODS.has(request.method || "") && hasBody && !hasJsonContentType(request)) {
+    const error = new Error("Unsupported content type");
+    error.statusCode = 415;
+    throw error;
+  }
+  try {
+    return await readJsonBody(request);
+  } catch (error) {
+    if (error?.statusCode) throw error;
+    const apiError = new Error("Invalid JSON");
+    apiError.statusCode = 400;
+    throw apiError;
+  }
+}
+
 async function sendJson(request, response, status, body) {
   response.writeHead(status, withSecurityHeaders(request, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
   }));
   response.end(JSON.stringify(body));
+}
+
+async function sendApiResponse(request, response, status, body = {}) {
+  await sendJson(request, response, status, {
+    requestId: request.requestId || "unknown",
+    ...body,
+  });
+}
+
+async function sendApiError(request, response, status, code, message, details) {
+  const error = {
+    code,
+    message,
+    requestId: request.requestId || "unknown",
+  };
+  if (details !== undefined) error.details = details;
+  await sendJson(request, response, status, { error });
+}
+
+async function sendApiOptions(request, response) {
+  if (!isCorsOriginAllowed(request)) {
+    logSecurityEvent(request, "cors_preflight_blocked", { origin: request.headers.origin });
+    await sendApiError(request, response, 403, "FORBIDDEN_ORIGIN", "This origin is not allowed.");
+    return;
+  }
+  response.writeHead(204, withSecurityHeaders(request, {
+    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key, X-Request-Id",
+    "Access-Control-Max-Age": "600",
+    "Cache-Control": "no-store",
+  }));
+  response.end();
 }
 
 async function sendText(request, response, status, body, contentType = "text/plain; charset=utf-8") {
@@ -369,6 +450,124 @@ function buildMenuPayload(data, platform) {
   };
 }
 
+function isScaffoldApiPath(pathname) {
+  return [
+    "/api/auth",
+    "/api/organizations",
+    "/api/branches",
+    "/api/users",
+    "/api/roles",
+    "/api/products",
+    "/api/categories",
+    "/api/modifier-groups",
+    "/api/modifier-items",
+    "/api/orders",
+    "/api/kitchen/orders",
+    "/api/reports",
+    "/api/sync",
+    "/api/public",
+  ].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+function scaffoldFeatureName(pathname) {
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts[1] === "kitchen") return "kitchen API";
+  if (parts[1] === "public") return "public QR API";
+  return `${parts[1] || "api"} API`;
+}
+
+async function sendSseHandshake(request, response) {
+  response.writeHead(200, withSecurityHeaders(request, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-store, no-transform",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
+  }));
+  response.write(`event: connected\n`);
+  response.write(`data: ${JSON.stringify({
+    requestId: request.requestId || "unknown",
+    version: API_VERSION,
+    at: new Date().toISOString(),
+  })}\n\n`);
+
+  const heartbeat = setInterval(() => {
+    response.write(`event: heartbeat\n`);
+    response.write(`data: ${JSON.stringify({ at: new Date().toISOString() })}\n\n`);
+  }, 25_000);
+
+  request.on("close", () => clearInterval(heartbeat));
+}
+
+async function handleApiScaffold(request, response, url) {
+  if (!url.pathname.startsWith("/api/")) return false;
+
+  if (request.method === "OPTIONS") {
+    await sendApiOptions(request, response);
+    return true;
+  }
+
+  if (!isCorsOriginAllowed(request)) {
+    logSecurityEvent(request, "cors_request_blocked", { origin: request.headers.origin });
+    await sendApiError(request, response, 403, "FORBIDDEN_ORIGIN", "This origin is not allowed.");
+    return true;
+  }
+
+  if (url.pathname === "/api/health" && request.method === "GET") {
+    await sendApiResponse(request, response, 200, {
+      ok: true,
+      status: "ok",
+      mode: process.env.VITE_DATA_MODE || "local",
+      database: "not_checked_in_scaffold",
+      at: new Date().toISOString(),
+    });
+    return true;
+  }
+
+  if (url.pathname === "/api/version" && request.method === "GET") {
+    await sendApiResponse(request, response, 200, {
+      name: "VietOrder API",
+      version: API_VERSION,
+      phase: "backend-api-scaffold",
+      node: process.version,
+    });
+    return true;
+  }
+
+  if (url.pathname === "/api/events" && request.method === "GET") {
+    await sendSseHandshake(request, response);
+    return true;
+  }
+
+  if (isScaffoldApiPath(url.pathname)) {
+    try {
+      if (JSON_BODY_METHODS.has(request.method || "")) await readJsonApiBody(request);
+    } catch (error) {
+      if (error?.statusCode === 413) {
+        await sendApiError(request, response, 413, "PAYLOAD_TOO_LARGE", "Request body is too large.");
+        return true;
+      }
+      if (error?.statusCode === 415) {
+        await sendApiError(request, response, 415, "UNSUPPORTED_MEDIA_TYPE", "JSON APIs require application/json.");
+        return true;
+      }
+      await sendApiError(request, response, 400, "INVALID_JSON", "Request body must be valid JSON.");
+      return true;
+    }
+
+    await sendApiError(
+      request,
+      response,
+      501,
+      "API_NOT_IMPLEMENTED",
+      `${scaffoldFeatureName(url.pathname)} is documented but not implemented in Phase 3.`,
+      { path: url.pathname, method: request.method },
+    );
+    return true;
+  }
+
+  return false;
+}
+
 async function serveStatic(request, response) {
   const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(url.pathname);
@@ -399,13 +598,16 @@ async function serveStatic(request, response) {
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
-  response.setHeader("X-Request-Id", randomUUID());
+  request.requestId = randomUUID();
+  response.setHeader("X-Request-Id", request.requestId);
 
   if (url.pathname.startsWith("/api/") && isRateLimited(request)) {
     logSecurityEvent(request, "rate_limit_exceeded");
-    await sendJson(request, response, 429, { error: "Too many requests" });
+    await sendApiError(request, response, 429, "RATE_LIMITED", "Too many requests.");
     return;
   }
+
+  if (await handleApiScaffold(request, response, url)) return;
 
   if (url.pathname.startsWith("/api/cloudprnt")) {
     try {
@@ -649,6 +851,11 @@ const server = createServer(async (request, response) => {
     }
 
     await sendJson(request, response, 405, { error: "Method not allowed" });
+    return;
+  }
+
+  if (url.pathname.startsWith("/api/")) {
+    await sendApiError(request, response, 404, "NOT_FOUND", "API endpoint not found.");
     return;
   }
 
