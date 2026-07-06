@@ -81,6 +81,10 @@ cd android
 
 More details are in [docs/BUILD_AND_APP_PACKAGING.md](docs/BUILD_AND_APP_PACKAGING.md).
 
+### Playwright E2E testing
+
+Playwright browser, mobile viewport, LAN, PWA, CI, feature scanner, and HAR sanitizer setup is documented in [docs/PLAYWRIGHT_SETUP.md](docs/PLAYWRIGHT_SETUP.md).
+
 ## LAN-first, SaaS-ready Architecture
 
 The next architecture direction is documented before implementation so the current POS, QR menu, kitchen board, LAN mode, and demo/local mode can be protected during migration.

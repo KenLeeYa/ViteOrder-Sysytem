@@ -4,6 +4,16 @@ dist/
 *.tsbuildinfo
 test-results/
 playwright-report/
+blob-report/
+feature_scan_output.json
+*.har
+*.sanitized.har
+storageState.json
+auth.json
+cookies.json
+screenshots/
+videos/
+traces/
 .env
 .env.local
 vietorder_web_pos_codex_package/

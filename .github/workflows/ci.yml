@@ -31,11 +31,8 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
 
-      - name: Start app
-        run: npm run dev:lan > vite-ci.log 2>&1 &
-
-      - name: E2E mobile/tablet smoke tests
-        run: npx wait-on http://127.0.0.1:5175 && npm run test:e2e
+      - name: E2E smoke tests
+        run: npm run test:e2e
