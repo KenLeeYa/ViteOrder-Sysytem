@@ -57,6 +57,15 @@ The analyzer generates:
 - `docs/ICHEF_SETTINGS_REQUIREMENTS.md`
 - `docs/ICHEF_PERMISSIONS_AUDIT_REQUIREMENTS.md`
 - `docs/ICHEF_GITHUB_ISSUES.md`
+- `docs/ICHEF_VIETORDER_GAP_QA.md`
+
+The analyzer compares observed iCHEF feature structure against current VietOrder routes, server/API references, OpenAPI docs, and Prisma schema. Coverage is labeled as:
+
+- `Covered`
+- `Partial`
+- `Missing`
+
+This is a static QA aid. It helps identify gaps, but final implementation priority still needs product review.
 
 ## One-Command Local Workflow
 

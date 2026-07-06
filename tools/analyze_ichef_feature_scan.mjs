@@ -32,6 +32,89 @@ const modules = [
   { key: "integrations", name: "External integrations", route: "/admin/integrations", api: "/api/integrations", tables: "integration_credentials", priority: "Future", keywords: ["integration", "foodpanda", "ubereats", "external"] },
 ];
 
+async function safeRead(path) {
+  try {
+    return await readFile(path, "utf8");
+  } catch {
+    return "";
+  }
+}
+
+async function loadRepoCoverageSource() {
+  const appSource = await safeRead("src/App.tsx");
+  const serverSource = [
+    await safeRead("server.mjs"),
+    await safeRead("server/apiRuntime.mjs"),
+    await safeRead("docs/openapi.yaml"),
+  ].join("\n");
+  const schemaSource = await safeRead("prisma/schema.prisma");
+  return { appSource, serverSource, schemaSource };
+}
+
+function splitTargets(value) {
+  return String(value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function normalizeRouteTarget(route) {
+  const path = route.split("?")[0].replace(/\/$/, "") || "/";
+  return path.startsWith("/") ? path.slice(1) : path;
+}
+
+function routeExists(route, appSource) {
+  const normalized = normalizeRouteTarget(route);
+  if (normalized === "") return appSource.includes("<Route index");
+  return appSource.includes(`path="${normalized}"`) || appSource.includes(`path='${normalized}'`);
+}
+
+function normalizeApiTarget(api) {
+  return api
+    .replace(/\.csv$/i, "")
+    .replace(/\/:[^/]+/g, "")
+    .replace(/\/$/, "");
+}
+
+function apiExists(api, serverSource) {
+  const normalized = normalizeApiTarget(api);
+  return serverSource.includes(normalized);
+}
+
+function pascalCase(tableName) {
+  return tableName
+    .split("_")
+    .filter(Boolean)
+    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
+    .join("");
+}
+
+function tableExists(table, schemaSource) {
+  return schemaSource.includes(`@@map("${table}")`) || schemaSource.includes(`@@map('${table}')`) || schemaSource.includes(`model ${pascalCase(table)}`);
+}
+
+function coverageFor(module, repoSource) {
+  const routes = splitTargets(module.route).map((target) => ({ target, exists: routeExists(target, repoSource.appSource) }));
+  const apis = splitTargets(module.api).map((target) => ({ target, exists: apiExists(target, repoSource.serverSource) }));
+  const tables = splitTargets(module.tables).map((target) => ({ target, exists: tableExists(target, repoSource.schemaSource) }));
+  const checks = [...routes, ...apis, ...tables];
+  const existingCount = checks.filter((check) => check.exists).length;
+  const status = existingCount === checks.length
+    ? "Covered"
+    : existingCount > 0
+      ? "Partial"
+      : "Missing";
+  return {
+    status,
+    routes,
+    apis,
+    tables,
+    missingRoutes: routes.filter((item) => !item.exists).map((item) => item.target),
+    missingApis: apis.filter((item) => !item.exists).map((item) => item.target),
+    missingTables: tables.filter((item) => !item.exists).map((item) => item.target),
+  };
+}
+
 function flattenScan(scan) {
   const records = [];
   for (const page of scan.pages || []) {
@@ -64,7 +147,12 @@ function mdList(values, fallback = "- None observed.") {
   return values.map((value) => `- ${value}`).join("\n");
 }
 
-function moduleSection(module, observed) {
+function checklist(values) {
+  if (!values.length) return "- None.";
+  return values.map((value) => `- ${value.exists ? "[x]" : "[ ]"} ${value.target}`).join("\n");
+}
+
+function moduleSection(module, observed, coverage) {
   const pageNames = observed.pages.map((page) => `${page.title || "(untitled)"} - ${page.path || page.url}`);
   return `## ${module.name}
 
@@ -89,6 +177,25 @@ Recommended for VietOrder:
 - Suggested database tables: \`${module.tables}\`
 - Priority: ${module.priority}
 
+Current VietOrder coverage:
+- Status: ${coverage.status}
+
+Route coverage:
+${checklist(coverage.routes)}
+
+API coverage:
+${checklist(coverage.apis)}
+
+Database table coverage:
+${checklist(coverage.tables)}
+
+Missing gap summary:
+${mdList([
+  ...coverage.missingRoutes.map((item) => `Missing route: ${item}`),
+  ...coverage.missingApis.map((item) => `Missing API: ${item}`),
+  ...coverage.missingTables.map((item) => `Missing table: ${item}`),
+], "- No gaps detected by static comparison.")}
+
 Security/audit requirements:
 - Enforce branch-scoped role checks in API code.
 - Audit write, export, payment, void, permission, and settings actions where relevant.
@@ -96,11 +203,12 @@ Security/audit requirements:
 `;
 }
 
-function issueFor(module, observed) {
+function issueFor(module, observed, coverage) {
   return `## ${module.priority}: ${module.name}
 
 Description:
 - Observed ${observed.pages.length} related iCHEF page(s). ${observed.pages.length ? "Use visible page structure as a reference for VietOrder behavior." : "No direct observation yet; this is recommended from the module taxonomy."}
+- Current VietOrder coverage status: ${coverage.status}
 
 Acceptance criteria:
 - Add or confirm VietOrder route \`${module.route}\`.
@@ -108,6 +216,12 @@ Acceptance criteria:
 - Persist data in ${module.tables}.
 - Add branch-scoped permission checks.
 - Add audit logs for write/export/payment-sensitive actions.
+- Close static comparison gaps:
+${mdList([
+  ...coverage.missingRoutes.map((item) => `Missing route: ${item}`),
+  ...coverage.missingApis.map((item) => `Missing API: ${item}`),
+  ...coverage.missingTables.map((item) => `Missing table: ${item}`),
+], "  - No static gaps detected.")}
 
 Suggested files/routes/APIs:
 - Routes: \`${module.route}\`
@@ -130,8 +244,9 @@ async function main() {
   }
 
   await mkdir("docs", { recursive: true });
+  const repoSource = await loadRepoCoverageSource();
   const records = flattenScan(scan);
-  const analyzed = modules.map((module) => ({ module, observed: matchModule(module, records) }));
+  const analyzed = modules.map((module) => ({ module, observed: matchModule(module, records), coverage: coverageFor(module, repoSource) }));
   const inventory = [...new Set(records.map((record) => record.text).filter(Boolean))].sort((a, b) => a.localeCompare(b)).slice(0, 600);
 
   const header = `Generated from \`${inputFile}\`.
@@ -140,10 +255,11 @@ Security note:
 - Observed means directly visible in the scan JSON.
 - Inferred means derived from visible UI structure and module taxonomy.
 - Recommended for VietOrder means implementation guidance, not a claim about private iCHEF internals.
+- Current VietOrder coverage is a static code comparison against App routes, server/API strings, OpenAPI docs, and Prisma schema. It is a QA aid, not a substitute for manual product testing.
 - Credentials, cookies, tokens, storageState, localStorage, sessionStorage, HAR content, and private customer/sales data are not required for this analysis.
 `;
 
-  const allSections = analyzed.map(({ module, observed }) => moduleSection(module, observed)).join("\n");
+  const allSections = analyzed.map(({ module, observed, coverage }) => moduleSection(module, observed, coverage)).join("\n");
   await writeDoc("docs/ICHEF_FEATURE_SCAN_ANALYSIS.md", "iCHEF Feature Scan Analysis", `${header}
 
 Scan metadata:
@@ -160,9 +276,9 @@ ${allSections}`);
 
   await writeDoc("docs/ICHEF_TO_VIETORDER_MAPPING.md", "iCHEF to VietOrder Mapping", `${header}
 
-| Module | Observed pages | VietOrder route | API | Tables | Priority |
-|---|---:|---|---|---|---|
-${analyzed.map(({ module, observed }) => `| ${module.name} | ${observed.pages.length} | \`${module.route}\` | \`${module.api}\` | \`${module.tables}\` | ${module.priority} |`).join("\n")}
+| Module | Observed pages | Coverage | VietOrder route | API | Tables | Priority |
+|---|---:|---|---|---|---|---|
+${analyzed.map(({ module, observed, coverage }) => `| ${module.name} | ${observed.pages.length} | ${coverage.status} | \`${module.route}\` | \`${module.api}\` | \`${module.tables}\` | ${module.priority} |`).join("\n")}
 `);
 
   const byDoc = [
@@ -176,12 +292,35 @@ ${analyzed.map(({ module, observed }) => `| ${module.name} | ${observed.pages.le
   for (const [path, title, keys] of byDoc) {
     await writeDoc(path, title, `${header}
 
-${analyzed.filter(({ module }) => keys.includes(module.key)).map(({ module, observed }) => moduleSection(module, observed)).join("\n")}`);
+${analyzed.filter(({ module }) => keys.includes(module.key)).map(({ module, observed, coverage }) => moduleSection(module, observed, coverage)).join("\n")}`);
   }
 
   await writeDoc("docs/ICHEF_GITHUB_ISSUES.md", "iCHEF-Derived GitHub Issues", `${header}
 
-${analyzed.map(({ module, observed }) => issueFor(module, observed)).join("\n")}`);
+${analyzed.map(({ module, observed, coverage }) => issueFor(module, observed, coverage)).join("\n")}`);
+
+  const gapRows = analyzed
+    .filter(({ coverage }) => coverage.status !== "Covered")
+    .map(({ module, coverage }) => `| ${module.name} | ${module.priority} | ${coverage.status} | ${[...coverage.missingRoutes, ...coverage.missingApis, ...coverage.missingTables].join("<br>") || "None"} |`);
+  await writeDoc("docs/ICHEF_VIETORDER_GAP_QA.md", "iCHEF to VietOrder Gap QA", `${header}
+
+## Summary
+
+| Module | Priority | Coverage | Missing items |
+|---|---|---|---|
+${gapRows.length ? gapRows.join("\n") : "| All modules | - | Covered | None |"}
+
+## QA Interpretation
+
+- Covered: static comparison found target route, API, and database table references.
+- Partial: at least one route, API, or table exists, but some planned pieces are missing.
+- Missing: no planned route/API/table references were found in the current codebase.
+
+## Next Step
+
+- Use this file after a real sanitized iCHEF scan to decide which gaps should become implementation issues.
+- Do not treat inferred gaps as proof of iCHEF internals; verify against visible user-provided screenshots/exports and product requirements.
+`);
 
   console.log("Generated iCHEF analysis docs.");
 }
