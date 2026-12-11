@@ -1,3 +1,5 @@
+> **封存狀態（2026-12-12）**：本專案已封存，不再維護。後續發展請見 [Stallorder-Platform](https://github.com/KenLeeYa/Stallorder-Platform)；本專案 #24／#28 文件的保全摘要見 StallOrder 的 `docs/references/VITEORDER_LEGACY_REFERENCE.md`（PR #457）。封存前的最終狀態標籤為 `archive-2026-12`。
+
 # VietOrder Web POS
 
 依照 `docs/` 內的 PRD、API、資料庫與匯出規格建立的本機可測 MVP。
